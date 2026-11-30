@@ -58,15 +58,12 @@ export const SITE_COPY = {
     team: 'Our team brings together expertise in AI, life sciences and drug research. By connecting computational and experimental perspectives, we work to develop research questions, explore therapeutic targets and advance scientific understanding. We value rigorous investigation and collaboration with researchers and partners who share our focus on unmet medical needs.',
   },
   platforms: {
-    eyebrow: 'AI FOR BIOPHARMACEUTICAL R&D',
-    description: 'Our Research and Prediction platforms are being developed to support AI-enabled biopharmaceutical research.',
     research: [
       'Analyze research data (sequencing data and biomedical statistical data)',
       'Draft SCI research papers (for high-impact journals)',
       'Draft theses and dissertations (bachelor’s, master’s and doctoral)',
     ],
     prediction: 'Exploring AI tools for disease diagnosis, and prediction of disease progression.',
-    note: 'Sign in to continue to the Research or Prediction Platform.',
     status: 'Platform in development',
   },
   investors: {

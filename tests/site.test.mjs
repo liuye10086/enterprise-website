@@ -44,15 +44,18 @@ test('home is also available at root and legacy content pages are not generated'
 test('medicine product entries require access checks and drug design retains the selected archived platforms', async () => {
   const medicine = await readFile(pageFile('/intelligent'), 'utf8');
   assert.match(medicine, /<title>Super Intelligent Medicine \|/);
+  assert.doesNotMatch(medicine, /class="company-name"|class="medicine-intro"|class="module-note"/);
+  assert.equal((medicine.match(/class="medicine-module"/g) || []).length, 2);
   assert.doesNotMatch(medicine, /功能开发中/);
   assert.match(medicine, /<button[^>]*data-product-open="module-01"/);
   assert.match(medicine, /<button[^>]*data-product-open="module-02"/);
   assert.doesNotMatch(medicine, /data-access-dialog|data-access-trial|data-access-upgrade|data-demo-grant|1 free trial|Separate product access/);
   assert.match(medicine, /Sign in to open the platform/);
   for (const [route, name] of [['/research-platform', 'Research Platform'], ['/prediction-platform', 'Prediction Platform']]) {
-    assert.ok(medicine.includes(`<h3 id="${route === '/research-platform' ? 'module-01' : 'module-02'}-title">${name}</h3>`));
+    assert.ok(medicine.includes(`<h2 id="${route === '/research-platform' ? 'module-01' : 'module-02'}-title">${name}</h2>`));
     const platform = await readFile(pageFile(route), 'utf8');
     assert.ok(platform.includes(`<title>${name} |`));
+    assert.match(platform, /class="company-name"/);
     assert.match(platform, /<h2>Platform in development<\/h2>/);
     assert.match(platform, /href="\/intelligent">Back to platforms/);
   }

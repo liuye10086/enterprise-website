@@ -31,7 +31,7 @@ function checkoutHeader() {
   </div></header>`;
 }
 
-function header(active) {
+function header(active, showCompanyName) {
   const primaryPages = new Set([ROUTES.home, ROUTES.intelligent]);
   const row = `<div class="navigation-row">
       <a class="brand" href="${ROUTES.home}" aria-label="Arviva Therapeutics home">${img('33300796.jpg','Arviva Therapeutics','logo','eager')}</a>
@@ -39,9 +39,8 @@ function header(active) {
       <div class="header-actions"><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Show more pages" data-current-section="${Boolean(active && !primaryPages.has(active))}"><span>More</span><svg class="more-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>${languageToggle()}${accountMenu()}</div>
       <nav class="mobile-primary-links" aria-label="Primary pages">${navigation.filter(([,href])=>primaryPages.has(href)).map(([label,href])=>`<a href="${href}"${active === href ? ' aria-current="page"' : ''}>${e(label)}</a>`).join('')}</nav>
     </div>`;
-  const title = '<h1 class="company-name">Arviva Therapeutics Inc.</h1>';
-  // Keep the title in its original place while the navigation stays at the top.
-  const content = `<header class="site-header${active === ROUTES.home ? ' home-header' : ''}"><div class="wrap">${row}${renderAccessAnnouncement()}</div></header><div class="wrap">${title}</div>`;
+  const title = showCompanyName ? '<div class="wrap"><h1 class="company-name">Arviva Therapeutics Inc.</h1></div>' : '';
+  const content = `<header class="site-header${active === ROUTES.home ? ' home-header' : ''}"><div class="wrap">${row}${renderAccessAnnouncement()}</div></header>${title}`;
   return `<a class="skip-link" href="#main-content">Skip to content</a>${content}`;
 }
 
@@ -53,7 +52,7 @@ function shell(title, active, body, description=copy.description, extraHead='', 
   const isCheckout = layout === 'checkout';
   const isHome = active === ROUTES.home;
   const theme = '<link rel="stylesheet" href="/brand-theme.css"><link rel="stylesheet" href="/profile.css"><link rel="stylesheet" href="/account-menu.css">' + extraHead + (isHome ? '<link rel="preload" as="image" href="/assets/images/ai-biomed-hero-v1.png">' : '');
-  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(title)} | Arviva Therapeutics</title><meta name="description" content="${e(description)}"><link rel="icon" href="/assets/images/33300796.jpg"><link rel="stylesheet" href="/styles.css">${theme}<script type="module" src="/main.js"></script></head><body id="top" class="brand-theme${isHome ? ' home-page' : ''}${isCheckout ? ' checkout-shell' : ''}">${isCheckout ? checkoutHeader() : header(active)}<main id="main-content" class="${isCheckout ? 'checkout-main' : 'wrap'}">${body}</main>${isCheckout ? '<footer class="checkout-footer"><span>Arviva Therapeutics</span><span>Checkout preview</span></footer>' : footer()}${renderAccessDialogs()}${renderProfilePrompt()}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(title)} | Arviva Therapeutics</title><meta name="description" content="${e(description)}"><link rel="icon" href="/assets/images/33300796.jpg"><link rel="stylesheet" href="/styles.css">${theme}<script type="module" src="/main.js"></script></head><body id="top" class="brand-theme${isHome ? ' home-page' : ''}${isCheckout ? ' checkout-shell' : ''}">${isCheckout ? checkoutHeader() : header(active, layout !== 'platforms')}<main id="main-content" class="${isCheckout ? 'checkout-main' : 'wrap'}">${body}</main>${isCheckout ? '<footer class="checkout-footer"><span>Arviva Therapeutics</span><span>Checkout preview</span></footer>' : footer()}${renderAccessDialogs()}${renderProfilePrompt()}</body></html>`;
 }
 
 function carousel() {
@@ -134,7 +133,7 @@ export async function renderPages({articles}) {
   const pages = new Map([
     [ROUTES.home,shell('Home Page',ROUTES.home,home(sorted))],
     [ROUTES.about,shell('About Us',ROUTES.about,about(),copy.descriptions.about)],
-    [ROUTES.intelligent,shell('Super Intelligent Medicine',ROUTES.intelligent,medicineModules(),copy.descriptions.intelligent)],
+    [ROUTES.intelligent,shell('Super Intelligent Medicine',ROUTES.intelligent,medicineModules(),copy.descriptions.intelligent,'','platforms')],
     [ROUTES.drugDesign,shell('Innovative Drug Design',ROUTES.drugDesign,drugDesign(),designCopy.description)],
     [ROUTES.investors,shell('Investor Zone',ROUTES.investors,investors(),copy.descriptions.investors)],
     [ROUTES.news,shell(copy.newsTitle,ROUTES.news,`<section class="news-banner"><h2>${e(copy.newsTitle)}</h2></section><section class="section news-list">${sorted.map(newsCard).join('')}</section>`,copy.descriptions.news)],

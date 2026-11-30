@@ -158,12 +158,8 @@ html[lang="zh-CN"] .research-focus-copy[lang="zh-CN"]{display:block}
 @media(max-width:400px){#primary-navigation{grid-template-columns:1fr}#primary-navigation a{min-height:48px}.hero h2{font-size:25px}.hero p{font-size:19px}}
 
 /* Super Intelligent Medicine module entry page. */
-.medicine-page{padding:8px 0 64px}
-.medicine-intro{padding:44px;background:linear-gradient(115deg,#edf6f3,#f8faf9);border:1px solid var(--line);border-radius:var(--radius-lg)}
-.medicine-eyebrow{font-size:12px;font-weight:700;letter-spacing:2px;color:var(--blue);margin:0 0 18px}
-.medicine-intro h2{font-size:clamp(30px,3.5vw,44px);color:var(--ink);line-height:1.2;letter-spacing:-1px;max-width:800px}
-.medicine-description{margin:18px 0 0;font-size:19px;color:#536671}
-.medicine-modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:26px}
+.medicine-page{padding:28px 0 64px}
+.medicine-modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 .medicine-module{--module-accent:var(--blue);--module-soft:#edf6f3;display:block;min-width:0;padding:30px 34px 28px;border:1px solid var(--line);border-radius:var(--radius-lg);background:#fff;transition:border-color .2s,box-shadow .2s;color:var(--ink)}
 .medicine-module:nth-child(2){--module-accent:#597d37;--module-soft:#f1f6eb}
 .medicine-module:focus-within,.medicine-module:has(.module-open:enabled:hover){border-color:var(--module-accent);box-shadow:var(--shadow)}
@@ -174,7 +170,7 @@ html[lang="zh-CN"] .research-focus-copy[lang="zh-CN"]{display:block}
 .module-topline{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
 .module-number{display:grid;place-items:center;width:52px;height:52px;flex-shrink:0;border-radius:var(--radius);color:var(--module-accent);background:var(--module-soft);font-size:20px;font-weight:700}
 .module-arrow{color:var(--module-accent);font-size:28px}
-.medicine-module h3{font-size:27px;margin-bottom:12px}
+.medicine-module h2{font-size:27px;margin-bottom:12px}
 .module-destination{font-size:17px;color:var(--muted);margin-bottom:28px}
 .module-features{margin-top:0;padding-left:1.15em;line-height:1.7}
 .module-features li+li{margin-top:8px}
@@ -208,7 +204,6 @@ html[lang="zh-CN"] .research-focus-copy[lang="zh-CN"]{display:block}
 @media(max-width:1000px){.design-platform-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.design-headquarters{grid-template-columns:minmax(0,1fr);gap:28px}.design-contact .contact-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}}
 @media(max-width:640px){.design-intro{padding:26px 22px}.design-intro h2{font-size:30px;letter-spacing:-.5px}.design-platform-grid{grid-template-columns:1fr;gap:18px}.design-platform-label{padding:20px}.design-platform h3{font-size:20px}.design-subheading{font-size:22px}.design-contact{padding:24px}.design-contact .contact-details{grid-template-columns:1fr}.design-production{grid-template-columns:1fr;gap:18px}}
 .module-open{display:flex;justify-content:space-between;align-items:center;gap:20px;padding-top:20px;border-top:1px solid var(--line);color:var(--module-accent);font-size:15px;font-weight:600}
-.module-note{font-size:13px;color:var(--muted);margin:21px 0 0;text-align:center}
 
 /* Native dialog keeps keyboard focus within the email sign-in window. */
 body:has(.login-dialog[open]){overflow:hidden}
@@ -256,8 +251,8 @@ body:has(.login-dialog[open]){overflow:hidden}
 }
 
 @media(max-width:640px){
-  .medicine-page{padding:14px 0 38px}.medicine-intro{padding:28px 22px}.medicine-eyebrow{font-size:10px;letter-spacing:1.6px}.medicine-intro h2{font-size:30px;letter-spacing:-.6px}.medicine-description{font-size:17px}
-  .medicine-modules{grid-template-columns:1fr;gap:16px;margin-top:18px}.medicine-module{padding:24px;border-radius:12px}.module-topline{margin-bottom:20px}.medicine-module h3{font-size:25px}.module-destination{margin-bottom:22px}.module-note{font-size:12px;text-align:left;line-height:1.7}
+  .medicine-page{padding:14px 0 38px}
+  .medicine-modules{grid-template-columns:1fr;gap:16px}.medicine-module{padding:24px;border-radius:12px}.module-topline{margin-bottom:20px}.medicine-module h2{font-size:25px}.module-destination{margin-bottom:22px}
   .login-dialog{padding:28px 22px}.login-brand{font-size:10px;margin-bottom:22px}.login-dialog h2{font-size:28px}.login-description{font-size:13px}.login-code-row{gap:8px}.send-code-button{padding:10px 12px}
 }
 
@@ -277,7 +272,6 @@ button.module-open:enabled:hover{color:var(--module-accent);background:var(--mod
 .demo-badge{font-size:10px;font-weight:700;letter-spacing:1px;color:#426479}
 .demo-notice p{font-size:12px;color:#60717e;margin:0;flex:1;min-width:220px}
 .demo-notice a{font-size:12px;font-weight:600;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
-.demo-notice+.medicine-modules{margin-top:22px}
 .demo-panel{margin-top:32px;border:1px solid var(--line);border-radius:10px;background:#fafbfd}
 .demo-panel summary{padding:17px 20px;cursor:pointer;font-size:13px;font-weight:700;color:#485e6b}
 .demo-panel summary span{font-weight:400;font-size:12px;color:#72818b;margin-left:12px}

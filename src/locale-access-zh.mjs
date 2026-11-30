@@ -3,7 +3,6 @@
 export const ACCESS_ZH = {
   'Signed in successfully. Choose a platform to continue.': '登录成功，请选择功能模块继续。',
   'Sign in to open the platform': '登录后进入平台',
-  'Sign in to continue to the Research or Prediction Platform.': '登录后继续进入研究平台或预测平台。',
   'Local sign-in preview. No email is sent.': '本地登录流程预览，不会发送邮件。',
   'Signed in': '已登录',
   'You are signed in. Open either platform to continue.': '您已登录，选择任一平台即可继续。',
@@ -14,8 +13,6 @@ export const ACCESS_ZH = {
   'Research Platform': '研究平台',
   'Prediction Platform': '预测平台',
   'Super Intelligent Medicine': '超级智能医药',
-  'AI FOR BIOPHARMACEUTICAL R&D': 'AI 赋能生物医药研发',
-  'Our Research and Prediction platforms are being developed to support AI-enabled biopharmaceutical research.': '研究平台和预测平台正在开发中，旨在支持 AI 驱动的生物医药研究。',
   'Exploring AI tools for disease diagnosis, and prediction of disease progression.': '探索用于疾病诊断和疾病进展预测的 AI 工具。',
   'Platforms are in development. Each product has a separate trial and access plan.': '平台正在开发中。每款产品的试用和访问方案相互独立。',
   'Platform in development': '平台开发中',

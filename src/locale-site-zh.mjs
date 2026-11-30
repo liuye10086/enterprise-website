@@ -48,8 +48,6 @@ export const SITE_ZH = {
   "Expertise across disciplines": "跨学科专业力量",
   "Our team brings together expertise in AI, life sciences and drug research. By connecting computational and experimental perspectives, we work to develop research questions, explore therapeutic targets and advance scientific understanding. We value rigorous investigation and collaboration with researchers and partners who share our focus on unmet medical needs.": "我们的团队汇聚 AI、生命科学与药物研究领域的专业能力。通过融合计算与实验研究视角，我们提出研究问题、探索治疗靶点，并深化科学认识。我们重视严谨的研究，也重视与同样关注尚未满足医疗需求的研究人员和合作伙伴携手探索。",
 
-  "AI FOR BIOPHARMACEUTICAL R&D": "AI 赋能生物医药研发",
-  "Our Research and Prediction platforms are being developed to support AI-enabled biopharmaceutical research.": "我们的研究平台与预测平台正在开发中，旨在支持 AI 赋能的生物医药研发。",
   "Analyze research data (sequencing data and biomedical statistical data)": "分析科研数据（各类测序数据、生物医学统计学数据）",
   "Draft SCI research papers (for high-impact journals)": "生成 SCI 科研论文（高影响因子论文）",
   "Draft theses and dissertations (bachelor’s, master’s and doctoral)": "生成毕业论文初稿（本科、硕士、博士论文）",

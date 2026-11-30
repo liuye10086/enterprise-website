@@ -181,11 +181,6 @@ html:has(.brand-theme) { scroll-padding-top: 130px; }
 }
 .brand-theme .news-banner h2 { color: #243a2d; }
 .brand-theme .article-back:hover { color: var(--brand-orange); }
-.brand-theme .medicine-intro {
-  background: linear-gradient(115deg,#edf3e2 0%,#fafbf6 65%,#fcf3e7 100%);
-  border-color: #dfe6d5;
-}
-.brand-theme .medicine-description { color: #5b6854; }
 .brand-theme .medicine-module { --module-accent: #355d37; --module-soft: #f0f5e9; }
 .brand-theme .medicine-module:nth-child(2) { --module-accent: #a15529; --module-soft: #fbf1e5; }
 .brand-theme .module-trial-note { color: #5c6c52; }
