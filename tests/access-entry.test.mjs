@@ -106,7 +106,7 @@ test('live email login stays on the current page with a visible success notice u
   await ui.browser.dispatch('focus'); await tick();
   assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 0);
   await ui.triggers[0].dispatch('click');
-  assert.deepEqual(ui.destinations, ['http://localhost:3000/research-demo.html']);
+  assert.deepEqual(ui.destinations, ['https://research.arvivatherap.com/']);
   assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 1);
 });
 
@@ -121,7 +121,7 @@ test('live SMS login stays on the current page and a later click opens the selec
   assert.equal(ui.announcement.hidden, false);
   assert.equal(ui.announcement.textContent, 'Signed in successfully. Choose a platform to continue.');
   await ui.triggers[1].dispatch('click');
-  assert.deepEqual(ui.destinations, ['http://localhost:3000/research-demo.html?platform=prediction']);
+  assert.deepEqual(ui.destinations, ['http://localhost:3000/prediction-demo.html']);
   assert.ok(ui.calls.some(([url]) => url === '/api/auth/sms/verify'));
   assert.ok(ui.calls.some(([url]) => url === '/api/products/module-02/enter'));
 });
@@ -178,7 +178,7 @@ test('expired session login stays on the current page and entry requires a secon
   await ui.browser.dispatch('focus'); await tick();
   assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 1);
   await ui.triggers[0].dispatch('click');
-  assert.deepEqual(ui.destinations, ['http://localhost:3000/research-demo.html']);
+  assert.deepEqual(ui.destinations, ['https://research.arvivatherap.com/']);
   assert.equal(ui.login.open, false); assert.equal(ui.access.open, false);
   assert.equal(ui.calls.filter(([url]) => url === '/api/products/module-01/enter').length, 2);
   assert.equal(ui.calls.filter(([url]) => url === '/api/products/module-02/enter').length, 0);
@@ -261,11 +261,11 @@ test('static preview login stays on the current page with visible success and la
   assert.equal(ui.announcement.hidden, false);
   assert.equal(ui.announcement.textContent, 'Signed in successfully. Choose a platform to continue.');
   await ui.triggers[0].dispatch('click');
-  assert.deepEqual(ui.destinations, ['http://localhost:3000/research-demo.html']);
+  assert.deepEqual(ui.destinations, ['https://research.arvivatherap.com/']);
   const stored = JSON.parse(ui.values.get('arviva-access-preview-v1'));
   assert.deepEqual(stored.products['module-01'], { trialUsed: false, paid: false });
   await ui.triggers[1].dispatch('click');
-  assert.deepEqual(ui.destinations, ['http://localhost:3000/research-demo.html', 'http://localhost:3000/research-demo.html?platform=prediction']);
+  assert.deepEqual(ui.destinations, ['https://research.arvivatherap.com/', 'http://localhost:3000/prediction-demo.html']);
   assert.equal(ui.access.open, false);
 });
 
@@ -276,7 +276,7 @@ test('static preview preserves old used unpaid trials and never shows purchase o
   initializeAccess(); await ui.triggers[0].dispatch('click'); await ui.triggers[1].dispatch('click');
   assert.equal(ui.login.open, false); assert.equal(ui.access.open, false);
   assert.deepEqual(JSON.parse(ui.values.get('arviva-access-preview-v1')), history);
-  assert.deepEqual(ui.destinations, ['http://localhost:3000/research-demo.html', 'http://localhost:3000/research-demo.html?platform=prediction']);
+  assert.deepEqual(ui.destinations, ['https://research.arvivatherap.com/', 'http://localhost:3000/prediction-demo.html']);
 });
 
 test('cancelling static login clears the selected product before account sign-in', async t => {

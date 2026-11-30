@@ -4,7 +4,7 @@ export const SITE_ZH = {
   "Use Simplified Chinese": "使用简体中文",
   "Arviva Therapeutics connects AI, biology and experimental research to explore therapeutic targets and advance biopharmaceutical drug discovery.": "Arviva Therapeutics 将人工智能、生物学与实验研究相结合，探索治疗靶点，推进生物医药研发。",
   "Learn how Arviva Therapeutics brings AI and biological research together, with a focus on neuroscience, metabolic disease and drug discovery.": "了解 Arviva Therapeutics 如何将人工智能与生物学研究相结合，聚焦神经科学、代谢性疾病与药物研发。",
-  "Explore Arviva Therapeutics’ Research and Prediction platforms for AI-enabled biopharmaceutical research. Both platforms are in development.": "了解 Arviva Therapeutics 面向 AI 赋能生物医药研发的研究平台与预测平台。两个平台均在开发中。",
+  "Explore Arviva Therapeutics’ Research and Prediction platforms for AI-enabled biopharmaceutical research.": "了解 Arviva Therapeutics 面向 AI 赋能生物医药研发的研究平台与预测平台。",
   "Explore Arviva Therapeutics’ approach to AI-enabled drug discovery, intellectual property, research collaboration and licensing opportunities.": "了解 Arviva Therapeutics 在 AI 赋能药物研发、知识产权、科研合作与许可合作方面的探索。",
   "Research insights and company updates from Arviva Therapeutics, spanning neuroscience, metabolic disease and biopharmaceutical discovery.": "Arviva Therapeutics 的科研洞察与公司动态，涵盖神经科学、代谢性疾病及生物医药研发。",
   "Connect with Arviva Therapeutics to discuss AI-enabled biopharmaceutical research, licensing and scientific collaboration.": "联系 Arviva Therapeutics，探讨 AI 赋能生物医药研发、许可合作与科研协作。",

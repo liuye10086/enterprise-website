@@ -1,4 +1,4 @@
-import { PRODUCTS } from './access-state.js';
+import { PRODUCTS, RESEARCH_URL } from './access-state.js';
 import { SITE_COPY as copy } from './site-copy.mjs';
 import { escapeHtml as e } from './content.mjs';
 
@@ -29,9 +29,25 @@ export function renderAccessDialogs() {
   </dialog>`;
 }
 
+function medicineModule(product) {
+  const research = product.id === 'module-01';
+  const status = research ? '' : `<span class="product-status" data-product-status="${product.id}">Sign in required</span>`;
+  const description = research
+    ? `<ul class="module-destination module-features">${copy.platforms.research.map(feature => `<li>${e(feature)}</li>`).join('')}</ul>`
+    : `<p class="module-destination">${e(copy.platforms.prediction)}</p>`;
+  const actions = research
+    ? `<a class="module-open research-link" href="${RESEARCH_URL}/" aria-labelledby="${product.id}-title ${product.id}-action"><span id="${product.id}-action">Open product</span>${arrow}</a>`
+    : `<p class="module-trial-note"><span aria-hidden="true">✓</span> Sign in to open the platform</p>
+      <button type="button" class="module-open" data-product-open="${product.id}" aria-labelledby="${product.id}-title ${product.id}-action"><span id="${product.id}-action" data-product-cta="${product.id}">Open product</span>${arrow}</button>
+      <p class="login-status" data-product-error="${product.id}" role="status" hidden></p>`;
+  return `<article class="medicine-module" id="${product.url.slice(1)}" aria-labelledby="${product.id}-title">
+    <div class="module-topline"><span class="module-number">${product.number}</span>${status}</div>
+    <h2 id="${product.id}-title">${product.name}</h2>${description}${actions}</article>`;
+}
+
 export function medicineModules() {
   return `<section class="medicine-page"><h1 class="sr-only">Super Intelligent Medicine</h1>
-    <div class="medicine-modules">${PRODUCTS.map(product=>`<article class="medicine-module" id="${product.url.slice(1)}" aria-labelledby="${product.id}-title"><div class="module-topline"><span class="module-number">${product.number}</span><span class="product-status" data-product-status="${product.id}">Sign in required</span></div><h2 id="${product.id}-title">${product.name}</h2>${product.id === 'module-01' ? `<ul class="module-destination module-features">${copy.platforms.research.map(feature=>`<li>${e(feature)}</li>`).join('')}</ul>` : `<p class="module-destination">${e(copy.platforms.prediction)}</p>`}<p class="module-trial-note"><span aria-hidden="true">✓</span> Sign in to open the platform</p><button type="button" class="module-open" data-product-open="${product.id}" aria-labelledby="${product.id}-title ${product.id}-action"><span id="${product.id}-action" data-product-cta="${product.id}">Open product</span>${arrow}</button><p class="login-status" data-product-error="${product.id}" role="status" hidden></p></article>`).join('')}</div>
+    <div class="medicine-modules">${PRODUCTS.map(medicineModule).join('')}</div>
     <div class="demo-notice" data-demo-notice hidden><span class="demo-badge">INTERACTIVE PREVIEW</span><p>Local sign-in preview. No email is sent.</p></div>
     <p class="storage-note" data-storage-note hidden></p>
     <noscript><p class="storage-note">Enable JavaScript to use the product access preview.</p></noscript>

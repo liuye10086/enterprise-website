@@ -4,18 +4,15 @@ import { readFile, access } from 'node:fs/promises';
 import path from 'node:path';
 
 const root = path.resolve('dist');
-const routes = ['/home','/about','/intelligent','/drug-design','/investors','/news','/contact','/research-platform','/prediction-platform','/research-access','/research-workspace'];
+const routes = ['/home','/about','/intelligent','/drug-design','/investors','/news','/contact','/prediction-platform'];
 const articleIds = ['3099692','7224','7114','7062','7050'];
 const articleRoutes = ['recruitment-join-us-to-redefine-medicine','glp-1-the-key-behind-weight-loss','gut-microbiota-and-feeding-behavior','alzheimers-disease-pathogenesis','alzheimers-drug-development-pipeline-2025'].map(slug => '/news/'+slug);
 const pageFile = route => path.join(root, route.endsWith('.html') ? route : route + '/index.html');
 
-test('research popup entry is independently built without site navigation and ships its controller', async () => {
-  const html = await readFile(pageFile('/research-entry'), 'utf8');
-  assert.match(html, /data-research-access/);
-  assert.match(html, /id="login-dialog"/);
-  assert.match(html, /src="\/research-entry.js"/);
-  assert.doesNotMatch(html, /id="primary-navigation"|class="site-header/);
-  await access(path.join(root, 'research-entry.js'));
+test('retired Research pages and the offline introduction stay out of the web build', async () => {
+  for (const route of ['/research-platform', '/research-access', '/research-entry', '/research-workspace', '/research-demo.html', '/research-introduction.html']) {
+    await assert.rejects(access(pageFile(route)), {code: 'ENOENT'});
+  }
 });
 
 test('all site routes are independently generated with navigation', async () => {
@@ -41,24 +38,23 @@ test('home is also available at root and legacy content pages are not generated'
   }
 });
 
-test('medicine product entries require access checks and drug design retains the selected archived platforms', async () => {
+test('Research opens directly and Prediction requires sign-in and drug design retains the selected archived platforms', async () => {
   const medicine = await readFile(pageFile('/intelligent'), 'utf8');
   assert.match(medicine, /<title>Super Intelligent Medicine \|/);
   assert.doesNotMatch(medicine, /class="company-name"|class="medicine-intro"|class="module-note"/);
   assert.equal((medicine.match(/class="medicine-module"/g) || []).length, 2);
   assert.doesNotMatch(medicine, /功能开发中/);
-  assert.match(medicine, /<button[^>]*data-product-open="module-01"/);
+  const researchCard = medicine.match(/<article[^>]*id="research-platform"[\s\S]*?<\/article>/)[0];
+  assert.ok(researchCard.includes('href="https://research.arvivatherap.com/"'), 'Research links directly to the live platform');
+  assert.doesNotMatch(researchCard, /data-product-open|Sign in required|Sign in to open/);
   assert.match(medicine, /<button[^>]*data-product-open="module-02"/);
   assert.doesNotMatch(medicine, /data-access-dialog|data-access-trial|data-access-upgrade|data-demo-grant|1 free trial|Separate product access/);
   assert.match(medicine, /Sign in to open the platform/);
-  for (const [route, name] of [['/research-platform', 'Research Platform'], ['/prediction-platform', 'Prediction Platform']]) {
-    assert.ok(medicine.includes(`<h2 id="${route === '/research-platform' ? 'module-01' : 'module-02'}-title">${name}</h2>`));
-    const platform = await readFile(pageFile(route), 'utf8');
-    assert.ok(platform.includes(`<title>${name} |`));
-    assert.match(platform, /class="company-name"/);
-    assert.match(platform, /<h2>Platform in development<\/h2>/);
-    assert.match(platform, /href="\/intelligent">Back to platforms/);
-  }
+  assert.ok(researchCard.includes('<h2 id="module-01-title">Research Platform</h2>'));
+  assert.ok(medicine.includes('<h2 id="module-02-title">Prediction Platform</h2>'));
+  const prediction = await readFile(pageFile('/prediction-platform'), 'utf8');
+  assert.match(prediction, /<title>Prediction Platform \|/);
+  assert.match(prediction, /<h2>Platform in development<\/h2>/);
   assert.doesNotMatch(medicine, /href="https:\/\/www\.(?:google|baidu)\.com/);
   await assert.doesNotReject(access(path.join(root,'access.js')));
   await assert.doesNotReject(access(path.join(root,'access-state.js')));
@@ -79,21 +75,14 @@ test('medicine product entries require access checks and drug design retains the
   assert.doesNotMatch(all.join(''), /R &amp; D Innovation|Integration platform/);
 });
 
-test('the built product demo embeds every research image for single-file product hosting', async () => {
-  const source = await readFile('src/research-demo.html', 'utf8');
-  const built = await readFile(path.join(root, 'research-demo.html'), 'utf8');
-  const images = [...new Set(source.match(/\/assets\/research\/[a-z0-9-]+\.(?:png|jpg)/g))];
-  assert.equal(images.length, 7);
-  let restored = built;
-  for (const reference of images) {
-    const bytes = await readFile(`src${reference}`);
-    const mime = reference.endsWith('.png') ? 'image/png' : 'image/jpeg';
-    const data = `data:${mime};base64,${bytes.toString('base64')}`;
-    assert.ok(built.includes(data), `missing embedded media: ${reference}`);
-    restored = restored.replaceAll(data, reference);
-  }
-  assert.ok(restored === source, 'only media URLs change during the build');
-  assert.doesNotMatch(built, /src="\/assets\/research\//);
+test('Prediction preview ships on its own and the archived slides retain all their images', async () => {
+  const prediction = await readFile(path.join(root, 'prediction-demo.html'), 'utf8');
+  assert.match(prediction, /Prediction Platform/);
+  assert.doesNotMatch(prediction, /project-tour|research-start|research-access-dialog/);
+  const tour = await readFile('docs/research-introduction.html', 'utf8');
+  const images = new Set(tour.match(/\.\.\/src\/assets\/research\/[a-z0-9-]+\.(?:png|jpg)/g));
+  assert.equal(images.size, 7);
+  for (const image of images) await access(path.resolve('docs', image));
 });
 
 test('every rendered internal link and media reference resolves locally', async () => {

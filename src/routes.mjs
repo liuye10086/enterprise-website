@@ -1,3 +1,5 @@
+import { RESEARCH_URL } from './access-state.js';
+
 // Public paths are independent of the original backup filenames and product IDs.
 export const SECTIONS = Object.freeze([
   {key:'home', path:'/home', label:'Home Page', legacy:'/sy'},
@@ -37,4 +39,15 @@ for (const article of ARTICLE_ROUTES) {
 // Exact allowlist only: never interpret a requested destination or normalize unknown paths.
 export function publicRedirect(pathname) {
   return redirects.get(pathname) ?? null;
+}
+
+const retiredResearchPaths = new Set(['/research-platform', '/research-entry', '/research-access', '/research-workspace']);
+
+export function retiredResearchRedirect(pathname, search) {
+  const route = pathname.toLowerCase().replace(/\/index\.html$/, '').replace(/\/$/, '');
+  if (retiredResearchPaths.has(route)) return RESEARCH_URL + '/';
+  if (route === '/research-demo.html') {
+    return new URLSearchParams(search).get('platform') === 'prediction' ? '/prediction-demo.html' : RESEARCH_URL + '/';
+  }
+  return null;
 }

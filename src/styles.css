@@ -124,7 +124,7 @@ html[lang="zh-CN"] .research-focus-copy[lang="zh-CN"]{display:block}
 .form-help,.form-status,.email-fallback{font-size:13px;line-height:1.6;color:var(--muted)}.form-help{margin-top:-3px;margin-bottom:18px}
 .primary-button{display:inline-flex;gap:24px;align-items:center;justify-content:center;min-height:48px;padding:14px 22px;border:1px solid var(--blue);border-radius:var(--radius);background:var(--blue);color:white;font-size:15px;font-weight:600;line-height:1.4}
 .primary-button:not(:disabled):hover{background:var(--brand-dark);border-color:var(--brand-dark);color:#fff;box-shadow:0 3px 12px #11796d17}
-:is(.primary-button,.secondary-button,.login-trigger,.send-code-button,.menu-toggle,.login-close,.reset-demo-button,.module-open,.login-channels button):not(:disabled):active{translate:0 1px}
+:is(.primary-button,.secondary-button,.login-trigger,.send-code-button,.menu-toggle,.login-close,.reset-demo-button,button.module-open,.login-channels button):not(:disabled):active{translate:0 1px}
 .form-status{margin:15px 0 8px}.form-status:empty{display:none}.email-fallback{display:block;margin-top:14px;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 .site-footer{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:24px;font-size:13px;line-height:1.5;color:var(--muted)}.site-footer > *{display:flex;align-items:center;min-height:44px;min-width:0;margin:0;font:inherit}.site-footer > p{justify-self:start}.site-footer > a{justify-self:center}.site-footer > .back-top{justify-self:end}
 .about-section{padding:8px 0 40px;border-bottom:1px solid var(--line)}.about-section .lead{max-width:1100px}.about-section:last-child{border-bottom:0;margin-bottom:70px}
@@ -163,6 +163,9 @@ html[lang="zh-CN"] .research-focus-copy[lang="zh-CN"]{display:block}
 .medicine-module{--module-accent:var(--blue);--module-soft:#edf6f3;display:block;min-width:0;padding:30px 34px 28px;border:1px solid var(--line);border-radius:var(--radius-lg);background:#fff;transition:border-color .2s,box-shadow .2s;color:var(--ink)}
 .medicine-module:nth-child(2){--module-accent:#597d37;--module-soft:#f1f6eb}
 .medicine-module:focus-within,.medicine-module:has(.module-open:enabled:hover){border-color:var(--module-accent);box-shadow:var(--shadow)}
+.medicine-module:has(.research-link){position:relative}
+.research-link::after{content:"";position:absolute;inset:0;border-radius:var(--radius-lg)}
+.medicine-module:has(.research-link:hover){border-color:var(--module-accent);box-shadow:var(--shadow)}
 .medicine-module[id]{scroll-margin-top:18px}
 /* The class also supplies a static cue when reduced-motion disables animation. */
 .medicine-module.is-highlighted{border-color:var(--module-accent);box-shadow:0 0 0 3px #7ea93440;animation:module-highlight 1s ease-in-out 3}

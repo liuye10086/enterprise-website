@@ -39,9 +39,9 @@ test('HTTP auth boundary enforces origin, cookies, methods and protected route a
     const cookie=verified.headers.get('set-cookie');
     assert.match(cookie,/HttpOnly/);assert.match(cookie,/SameSite=Lax/);assert.doesNotMatch(cookie,/Domain=/);
     assert.equal((await post('/api/auth/request-code',{email:'x'.repeat(5000)})).status,413);
-    for(const route of ['/research-platform','/research-platform/','/research-platform/index.html','/research%2dplatform/index.html','//research-platform//index.html','/prediction-platform']) {
+    for(const route of ['/research-platform','/research-platform/','/research-platform/index.html','/research%2dplatform/index.html','//research-platform//index.html']) {
       const response=await fetch(base+route,{redirect:'manual'});
-      assert.equal(response.status,302,route);assert.equal(response.headers.get('location'),'/intelligent');
+      assert.equal(response.status,302,route);assert.equal(response.headers.get('location'),'https://research.arvivatherap.com/');
     }
     assert.equal(await (await fetch(base+'/runtime-config.js')).text(),"export const mode = 'live';\n");
     assert.equal(await (await fetch(base+'/')).text(),'PUBLIC');
@@ -60,15 +60,15 @@ test('filesystem aliases cannot bypass product authorization or private cache he
   }};
   let server;
   try {
-    const productDirectory=path.join(root,'research-platform');
+    const productDirectory=path.join(root,'prediction-platform');
     await mkdir(productDirectory);
     await writeFile(path.join(productDirectory,'index.html'),'PRIVATE');
     await writeFile(path.join(root,'index.html'),'PUBLIC');
     await symlink(productDirectory,path.join(root,'alternate-product'),'junction');
     const aliases=['/alternate-product','/alternate-product/index.html'];
     if(process.platform==='win32'){
-      const shortFile=await realpath(path.join(root,'RESEAR~1','index.html')).catch(()=>null);
-      if(shortFile===await realpath(path.join(productDirectory,'index.html')))aliases.push('/RESEAR~1/index.html');
+      const shortFile=await realpath(path.join(root,'PREDIC~1','index.html')).catch(()=>null);
+      if(shortFile===await realpath(path.join(productDirectory,'index.html')))aliases.push('/PREDIC~1/index.html');
       else t.diagnostic('NTFS short names are disabled on this filesystem; junction aliases remain covered.');
     }
     server=createApp({config:{origin:'http://127.0.0.1',secureCookies:false,trustProxy:false},auth,mailer:{ready:false,development:false},root});
@@ -79,13 +79,13 @@ test('filesystem aliases cannot bypass product authorization or private cache he
       assert.equal(response.status,302,route);
       assert.equal(response.headers.get('location'),'/intelligent');
       assert.equal(response.headers.get('cache-control'),'no-store');
-      assert.equal(checkedProducts.at(-1),'module-01');
+      assert.equal(checkedProducts.at(-1),'module-02');
     }
     allowed=true;
-    for(const route of ['/research-platform',...aliases]){
+    for(const route of ['/prediction-platform',...aliases]){
       const response=await fetch(base+route,{redirect:'manual',headers:{Cookie:'arviva_session=valid-session'}});
       assert.equal(response.status,302,route);
-      assert.equal(response.headers.get('location'),'https://research.arvivatherap.com');
+      assert.equal(response.headers.get('location'),'https://thesis.arvivatherap.com');
       assert.equal(response.headers.get('cache-control'),'no-store');
     }
     const head=await fetch(base+'/alternate-product',{method:'HEAD',redirect:'manual',headers:{Cookie:'arviva_session=valid-session'}});

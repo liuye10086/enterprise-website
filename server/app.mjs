@@ -2,7 +2,7 @@ import path from 'node:path';
 import {isIP} from 'node:net';
 import {createStaticServer} from '../scripts/server.mjs';
 import {PRODUCTS, getProductProductionUrl} from '../src/access-state.js';
-import {ROUTES} from '../src/routes.mjs';
+import {ROUTES, retiredResearchRedirect} from '../src/routes.mjs';
 
 const COOKIE='arviva_session';
 const SESSION_SECONDS=7*24*60*60;
@@ -50,24 +50,10 @@ export function createApp({config,auth,mailer,sms={ready:false,development:false
     } catch {return json(res,503,{error:'service_unavailable',message:'Product access is temporarily unavailable.'});}
     res.writeHead(302,{Location:getProductProductionUrl(product.id)});res.end();return true;
   };
-  const protectResearchWorkspace=async(req,res)=>{
-    res.setHeader('Cache-Control','no-store');
-    if(!['GET','HEAD'].includes(req.method))return json(res,405,{error:'method_not_allowed',message:'Method not allowed.'},{Allow:'GET, HEAD'});
-    try {
-      const state=await auth.getResearchAccess(tokenFrom(req));
-      if(state.authenticated===true&&['paid','trial'].includes(state.access))return false;
-      res.writeHead(302,{Location:'/research-access'});res.end();return true;
-    } catch {return json(res,503,{error:'service_unavailable',message:'Product access is temporarily unavailable.'});}
-  };
   const server=createStaticServer({root,beforeFile:async(req,res,{realRoot,realFile})=>{
     const resolved='/'+path.relative(realRoot,realFile).split(path.sep).join('/').toLowerCase();
-    // Only the fixed entry URL and its actual document may be embedded; aliases remain denied.
-    const requestPath=(req.url||'').split('?')[0];
-    if(resolved==='/research-entry/index.html'&&['/research-entry','/research-entry/','/research-entry/index.html'].includes(requestPath)){
-      res.removeHeader('X-Frame-Options');
-      res.setHeader('Content-Security-Policy',"frame-ancestors 'self' https://research.arvivatherap.com");
-    }
-    if(resolved.startsWith('/research-workspace/'))return protectResearchWorkspace(req,res);
+    const retired = retiredResearchRedirect(resolved, '');
+    if (retired) { res.writeHead(302, {Location: retired, 'Cache-Control': 'no-store'}); res.end(); return true; }
     const product=PRODUCTS.find(item=>resolved.startsWith(item.url+'/'));
     return product?protectProduct(req,res,product):false;
   },beforeRequest:async(req,res)=>{
@@ -81,9 +67,8 @@ export function createApp({config,auth,mailer,sms={ready:false,development:false
       res.end(req.method==='HEAD'?undefined:"export const mode = 'live';\n");return true;
     }
     const canonical=path.posix.normalize(pathname).toLowerCase().replace(/\/$/,'').replace(/\/index\.html$/,'');
-    if((canonical==='/research-workspace'||canonical.startsWith('/research-workspace/'))&&await protectResearchWorkspace(req,res))return true;
     const product=PRODUCTS.find(item=>item.url===canonical);
-    if(product&&await protectProduct(req,res,product))return true;
+    if(product && product.id !== 'module-01' && await protectProduct(req,res,product))return true;
     if(!pathname.startsWith('/api/'))return false;
     try {
       if(pathname==='/api/session'){

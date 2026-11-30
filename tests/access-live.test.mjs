@@ -152,9 +152,9 @@ test('SMS API failures read the retryAfter response field', async () => {
 test('product destinations allow only the exact research origin and use a loopback-only demo', () => {
   assert.equal(typeof live.validateProductUrl, 'function');
   const base = 'http://localhost:3000/kyfw';
-  assert.equal(live.validateProductUrl('https://research.arvivatherap.com', base, 'module-01'), 'http://localhost:3000/research-demo.html');
+  assert.equal(live.validateProductUrl('https://research.arvivatherap.com', base, 'module-01'), 'https://research.arvivatherap.com/');
   for (const local of ['http://127.0.0.1:3000', 'http://[::1]:3000']) {
-    assert.equal(live.validateProductUrl('https://thesis.arvivatherap.com', local, 'module-02'), `${local}/research-demo.html?platform=prediction`);
+    assert.equal(live.validateProductUrl('https://thesis.arvivatherap.com', local, 'module-02'), `${local}/prediction-demo.html`);
   }
   assert.equal(live.validateProductUrl('https://thesis.arvivatherap.com', 'https://arvivatherap.com/intelligent', 'module-02'), 'https://thesis.arvivatherap.com/');
   assert.throws(() => live.validateProductUrl('https://thesis.arvivatherap.com', base, 'module-01'));
@@ -181,7 +181,7 @@ test('product navigation waits for server authentication and uses the same tab',
   assert.equal(events[0][1].method, 'POST');
   finishRequest({ url: 'https://research.arvivatherap.com' });
   assert.equal(await entering, true);
-  assert.deepEqual(events[1], ['navigate', 'http://localhost:3000/research-demo.html']);
+  assert.deepEqual(events[1], ['navigate', 'https://research.arvivatherap.com/']);
 });
 
 test('a late response after cancellation never navigates', async () => {

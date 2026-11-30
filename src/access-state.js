@@ -31,8 +31,8 @@ export function getProductProductionUrl(productId) {
 export function getProductDestination(productId, baseUrl) {
   requireProduct(productId);
   const base = new URL(baseUrl);
-  return LOOPBACK_HOSTS.has(base.hostname)
-    ? new URL(`/research-demo.html${productId === 'module-02' ? '?platform=prediction' : ''}`, base).href
+  return productId === 'module-02' && LOOPBACK_HOSTS.has(base.hostname)
+    ? new URL('/prediction-demo.html', base).href
     : `${getProductProductionUrl(productId)}/`;
 }
 

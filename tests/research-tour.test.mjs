@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
-const html = await readFile(new URL('../src/research-demo.html', import.meta.url), 'utf8');
+const html = await readFile(new URL('../docs/research-introduction.html', import.meta.url), 'utf8');
 
 function tourController() {
   const source = html.match(/<script\b[^>]*\bid=["']research-tour-script["'][^>]*>([\s\S]*?)<\/script>/i)?.[1];
@@ -68,11 +68,6 @@ function fixture({ hostname = 'localhost', search = '', lang = 'en', hovering = 
   const next = element('tour-next', { textContent: 'Next' });
   const close = element('tour-close', { textContent: 'Close' });
   const reopen = element('tour-open', { textContent: 'Introduction', hidden: true });
-  const entryMarkup = html.match(/<div\b[^>]*\bid="research-entry"[^>]*>/)?.[0];
-  const startMarkup = html.match(/<button\b[^>]*\bid="research-start"[^>]*>/)?.[0];
-  assert.ok(entryMarkup && startMarkup, 'the real document includes the research entry and button');
-  const entry = element('research-entry', { hidden: /\bhidden(?:\s|>)/.test(entryMarkup) });
-  const start = element('research-start', { href: startMarkup.match(/\bhref="([^"]+)"/)?.[1] });
   const counter = element('tour-counter');
   const slides = Array.from({ length: 6 }, (_, index) => element(`slide-${index}`, { dataset: { tourSlide: String(index) }, hidden: index !== 0 }));
   const dots = Array.from({ length: 6 }, (_, index) => element(`dot-${index}`, { dataset: { tourGo: String(index) } }));
@@ -100,7 +95,7 @@ function fixture({ hostname = 'localhost', search = '', lang = 'en', hovering = 
     clearTimeout(id) { timers.delete(id); },
   }, { filename: 'research-demo.html#research-tour-script', timeout: 1000 });
   if (autoOpen) advance(1000);
-  return { document, browser, initialFocus, dialog, viewport, previous, next, close, reopen, entry, start, counter, slides, dots, timers, advance };
+  return { document, browser, initialFocus, dialog, viewport, previous, next, close, reopen, counter, slides, dots, timers, advance };
 }
 
 function assertSlide(ui, index) {
@@ -132,7 +127,6 @@ test('Research advances every three seconds and loops from slide six back to one
     ui.advance(1);
     assert.equal(ui.dialog.open, true);
     assertSlide(ui, 0);
-    assert.equal(ui.entry.hidden, true);
     assert.equal(ui.timers.size, 1);
     ui.advance(36000);
     assert.equal(ui.dialog.open, true);
@@ -182,32 +176,6 @@ test('Escape and native close events release the scroll lock and restore the ori
   assert.equal(ui.document.activeElement, ui.reopen);
 });
 
-test('Prediction never opens a tour or exposes its reopen entry by hostname or query', () => {
-  for (const options of [{ hostname: 'thesis.arvivatherap.com' }, { search: '?platform=prediction' }, { hostname: 'thesis.arvivatherap.com', search: '?platform=research' }]) {
-    const ui = fixture(options);
-    assert.equal(ui.dialog.open, false);
-    assert.equal(ui.dialog.showCount || 0, 0);
-    assert.equal(ui.reopen.hidden, true);
-    assert.equal(ui.entry.hidden, true);
-    assert.equal(ui.document.body.style.overflow, 'scroll');
-    assert.equal(ui.document.activeElement, ui.initialFocus);
-  }
-});
-
-test('dismissing Research introduction exposes the popup entry without consuming a trial', () => {
-  for (const hostname of ['localhost', '127.0.0.1', '[::1]', 'research.arvivatherap.com']) {
-    for (const finish of ['close', 'escape']) {
-      const ui = fixture({ hostname, search: '?next=https://example.com&paid=true' });
-      assert.equal(ui.entry.hidden, true);
-      if (finish === 'close') ui.close.click();
-      else ui.dialog.escape();
-      assert.equal(ui.entry.hidden, false);
-      assert.equal(ui.start.href, undefined);
-      assert.equal(ui.timers.size, 0);
-    }
-  }
-});
-
 test('the workspace is visible first, then the introduction opens one second after page load', () => {
   const ui = fixture({ autoOpen: false, readyState: 'loading' });
   assert.equal(ui.dialog.open, false);
@@ -237,7 +205,7 @@ test('manual viewing cancels the pending introduction, so closing never reopens 
   assert.equal(ui.timers.size, 0);
 });
 
-test('the delayed introduction waits for a visible tab and never appears on Prediction', () => {
+test('the delayed introduction waits for a visible tab', () => {
   const ui = fixture({ autoOpen: false });
   ui.advance(500);
   ui.document.hidden = true; ui.document.dispatch('visibilitychange');
@@ -245,10 +213,7 @@ test('the delayed introduction waits for a visible tab and never appears on Pred
   ui.document.hidden = false; ui.document.dispatch('visibilitychange');
   ui.advance(999); assert.equal(ui.dialog.open, false);
   ui.advance(1); assert.equal(ui.dialog.open, true);
-  const prediction = fixture({ hostname: 'thesis.arvivatherap.com' });
-  prediction.advance(60000);
-  assert.equal(prediction.dialog.open, false);
-  assert.equal(prediction.timers.size, 0);
+
 });
 
 test('hover pauses autoplay; leaving resumes a full three seconds without duplicate timers', () => {

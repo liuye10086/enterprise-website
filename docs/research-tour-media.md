@@ -38,8 +38,6 @@
 
 封面均使用真实图片，没有生成或仿造期刊封面；当前作为本地设计预览。封面的商业网站公开展示授权未验证，不能将图表的 CC BY 许可套用于封面。公开部署前需确认封面使用许可或换成获授权素材。
 
-## 构建与未来部署
+## 离线查看
 
-源图片保存在 `src/assets/research/`，HTML 引用本地素材。`npm run build` 通过 `scripts/research-demo.mjs` 将图片嵌入 `dist/research-demo.html`，无需浏览器请求外部图床，也无需为产品服务器增加静态素材路径。
-
-以后经用户确认部署产品站时，应使用构建后的 **`dist/research-demo.html`** 作为 `/var/www/arviva-products/index.html`，不要直接复制源文件 `src/research-demo.html`；源文件不包含内嵌图片。现有产品站只开放 `/` 与 `/index.html` 的策略可继续保留。本轮未改动线上服务器。
+在浏览器中打开同目录的 [research-introduction.html](research-introduction.html) 即可查看六页中英文介绍。图片使用 `../src/assets/research/` 的相对路径。官网构建只发布 Prediction 预览。Research 域名由独立的 PaperAssist 应用提供服务。

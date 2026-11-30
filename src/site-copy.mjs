@@ -4,7 +4,7 @@ export const SITE_COPY = {
   description: 'Arviva Therapeutics connects AI, biology and experimental research to explore therapeutic targets and advance biopharmaceutical drug discovery.',
   descriptions: {
     about: 'Learn how Arviva Therapeutics brings AI and biological research together, with a focus on neuroscience, metabolic disease and drug discovery.',
-    intelligent: 'Explore Arviva Therapeutics’ Research and Prediction platforms for AI-enabled biopharmaceutical research. Both platforms are in development.',
+    intelligent: 'Explore Arviva Therapeutics’ Research and Prediction platforms for AI-enabled biopharmaceutical research.',
     investors: 'Explore Arviva Therapeutics’ approach to AI-enabled drug discovery, intellectual property, research collaboration and licensing opportunities.',
     news: 'Research insights and company updates from Arviva Therapeutics, spanning neuroscience, metabolic disease and biopharmaceutical discovery.',
     contact: 'Connect with Arviva Therapeutics to discuss AI-enabled biopharmaceutical research, licensing and scientific collaboration.',
