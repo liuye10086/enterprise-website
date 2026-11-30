@@ -46,6 +46,11 @@ const retiredResearchPaths = new Set(['/research-platform', '/research-entry', '
 export function retiredResearchRedirect(pathname, search) {
   const route = pathname.toLowerCase().replace(/\/index\.html$/, '').replace(/\/$/, '');
   if (retiredResearchPaths.has(route)) return RESEARCH_URL + '/';
+  if (route === '/plans') {
+    const product = new URLSearchParams(search).get('product');
+    // Unqualified checkout links originally opened the Research plans.
+    if (product === null || product === 'module-01') return RESEARCH_URL + '/';
+  }
   if (route === '/research-demo.html') {
     return new URLSearchParams(search).get('platform') === 'prediction' ? '/prediction-demo.html' : RESEARCH_URL + '/';
   }

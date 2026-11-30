@@ -38,7 +38,7 @@ export function createStaticServer({root, beforeRequest, beforeFile}) {
       const [realRoot, realFile] = await Promise.all([realpath(absoluteRoot), realpath(file)]);
       if (!within(realRoot, realFile)) return reply(403, 'Forbidden');
       // Authorize the resolved target too: symlinks and NTFS short names can alias a protected route.
-      if (beforeFile && await beforeFile(req,res,{realRoot,realFile})) return;
+      if (beforeFile && await beforeFile(req,res,{realRoot,realFile,search})) return;
       const headers = {'Content-Type': mime[path.extname(file).toLowerCase()] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': res.getHeader('Cache-Control') || 'no-cache'};
       let start = 0, end = info.size - 1, status = 200;
       if (req.headers.range) {

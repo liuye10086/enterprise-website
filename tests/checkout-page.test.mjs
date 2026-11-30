@@ -6,6 +6,8 @@ import path from 'node:path';
 test('the generated checkout preview is independently reachable with both plans and payment methods', async () => {
   const html = await readFile('dist/plans/index.html', 'utf8');
   assert.match(html, /<title>Plans &amp; payment \| Arviva Therapeutics/);
+  assert.match(html, /data-checkout-product>Prediction Platform</);
+  assert.doesNotMatch(html, /Research Platform|Back to Research|research\.arvivatherap\.com/);
   for (const value of ['standard', 'pro']) assert.match(html, new RegExp(`name="plan"[^>]*value="${value}"`));
   for (const value of ['alipay', 'wechat']) assert.match(html, new RegExp(`name="payment-method"[^>]*value="${value}"`));
   assert.match(html, /data-checkout-step="payment"[^>]*hidden/);

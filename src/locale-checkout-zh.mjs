@@ -1,6 +1,5 @@
 // Exact source strings for the local checkout preview; plan names stay unchanged.
 export const CHECKOUT_ZH = {
-  'Back to Research': '返回科研平台',
   'Back to Prediction': '返回预测平台',
   'Select a monthly plan, then review your payment options.': '选择月度套餐，再查看支付方式。',
   'About these plans': '套餐说明',

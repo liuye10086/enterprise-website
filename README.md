@@ -69,7 +69,7 @@ npm run test:auth
 
 在 `/intelligent` 点击 **Research Platform** 会直接打开 [PaperAssist](https://research.arvivatherap.com/)，可在新平台登录。本地预览也使用这一地址。旧 Research 占位页、试用入口和工作台的页面地址会跳转至新平台。原六页中英文介绍保存在 [离线介绍](docs/research-introduction.html)，未加入官网构建。
 
-**Prediction Platform** 沿用官网登录流程。登录成功后再次点击即可进入产品站，本机预览打开 `/prediction-demo.html`。官网账号和历史试用记录继续保留，`/plans` 为独立的支付界面预览。
+**Prediction Platform** 沿用官网登录流程。登录成功后再次点击即可进入产品站，本机预览打开 `/prediction-demo.html`。Prediction 的套餐预览位于 `/plans?product=module-02`。旧的 Research 套餐链接（包括不带参数的 `/plans`）跳转到 PaperAssist。Prediction 子域名使用构建产物 `dist/prediction-demo.html` 作为站点首页。
 
 阿里云已于 2026-10-16 添加 `research` 和 `thesis` 两条 A 记录，指向 `47.82.97.195`（TTL 600 秒），两个子域名均已启用 HTTPS。产品站使用新增的独立 Nginx 配置 `arviva-products`；原有 Nginx 文件及链接、`.env` 和 `.env.test` 的发布前后校验结果一致。证书、备份、验证与回滚记录见 [部署说明](docs/postgresql-deployment.md)。未来迁往新服务器时再更换对应记录。
 

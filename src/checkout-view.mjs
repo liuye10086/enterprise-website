@@ -27,7 +27,7 @@ function demoQr() {
 
 export function renderCheckoutPage() {
   return `<div class="checkout-page" data-checkout>
-    <div class="checkout-topbar"><a class="checkout-platform-link" href="https://research.arvivatherap.com/" data-checkout-return><span aria-hidden="true">←</span><span data-checkout-return-label>Back to Research</span></a>
+    <div class="checkout-topbar"><a class="checkout-platform-link" href="https://thesis.arvivatherap.com/" data-checkout-return><span aria-hidden="true">←</span><span data-checkout-return-label>Back to Prediction</span></a>
     <ol class="checkout-steps" aria-label="Checkout steps">
       <li data-checkout-step-label="plans" aria-current="step"><span class="checkout-step-number" aria-hidden="true">1</span><span>Choose a plan</span></li>
       <li data-checkout-step-label="payment"><span class="checkout-step-number" aria-hidden="true">2</span><span>Payment method</span></li>
@@ -43,7 +43,7 @@ export function renderCheckoutPage() {
         <div class="checkout-plan-options"><fieldset class="checkout-plan-fieldset"><legend class="checkout-sr-only">Choose a monthly plan</legend><div class="checkout-plan-grid">${planCard('standard', 'Standard', '$20', true)}${planCard('pro', 'Pro', '$100')}</div></fieldset>
         </div>
         <aside class="checkout-order" aria-labelledby="checkout-selection-heading"><div class="checkout-order-heading"><h2 id="checkout-selection-heading">Your selection</h2><span class="checkout-summary-tag">Monthly</span></div>
-          <dl class="checkout-order-details"><div><dt>Platform</dt><dd data-checkout-product>Research Platform</dd></div><div><dt>Plan</dt><dd data-selected-plan translate="no">Standard</dd></div><div><dt>Billing period</dt><dd>Monthly</dd></div></dl>
+          <dl class="checkout-order-details"><div><dt>Platform</dt><dd data-checkout-product>Prediction Platform</dd></div><div><dt>Plan</dt><dd data-selected-plan translate="no">Standard</dd></div><div><dt>Billing period</dt><dd>Monthly</dd></div></dl>
           <div class="checkout-order-total"><span>Display total</span><p><strong data-selected-price translate="no">$20</strong><span>/ month</span></p></div>
           <button class="checkout-primary-button" type="submit"><span>Choose payment method</span>${arrow}</button>
           <p class="checkout-order-note">Preview only. No payment will be taken.</p>
@@ -65,7 +65,7 @@ export function renderCheckoutPage() {
 
         <aside class="checkout-order" aria-labelledby="checkout-order-heading"><div class="checkout-order-heading"><h2 id="checkout-order-heading">Your selection</h2><span class="checkout-summary-tag">Monthly</span></div>
           <dl class="checkout-order-details">
-            <div><dt>Platform</dt><dd data-checkout-product>Research Platform</dd></div>
+            <div><dt>Platform</dt><dd data-checkout-product>Prediction Platform</dd></div>
             <div><dt>Plan</dt><dd data-selected-plan translate="no">Standard</dd></div>
             <div><dt>Billing period</dt><dd>Monthly</dd></div>
             <div><dt>Payment method</dt><dd data-payment-method-name>Alipay</dd></div>

@@ -5,14 +5,14 @@ const plans = Object.freeze({
   pro: Object.freeze({ name: 'Pro', en: '$100', 'zh-CN': '¥698' }),
 });
 const methods = Object.freeze({ alipay: 'Alipay', wechat: 'WeChat Pay' });
+const prediction = PRODUCTS.find(product => product.id === 'module-02');
 
 export function getCheckoutUrl(productId) {
-  return PRODUCTS.some(product => product.id === productId) ? `/plans?product=${productId}` : null;
+  return productId === prediction.id ? `/plans?product=${productId}` : null;
 }
 
 export function getCheckoutProduct(search = '') {
-  const id = new URLSearchParams(search).get('product') ?? PRODUCTS[0].id;
-  return PRODUCTS.find(product => product.id === id) ?? null;
+  return new URLSearchParams(search).get('product') === prediction.id ? prediction : null;
 }
 
 export function getCheckoutReturnUrl(search, baseUrl) {
@@ -60,9 +60,9 @@ export function initializeCheckout(root = document, browser = root.defaultView) 
       link.href = getCheckoutReturnUrl(browser.location.search, browser.location.href);
     });
     page.querySelector('.checkout-steps').hidden = !state;
-    setText('[data-checkout-return-label]', !state ? 'Back to platforms' : state.productId === 'module-01' ? 'Back to Research' : 'Back to Prediction');
+    setText('[data-checkout-return-label]', state ? 'Back to Prediction' : 'Back to platforms');
     root.querySelectorAll('[data-checkout-product]').forEach(element => {
-      const name = state ? PRODUCTS.find(item => item.id === state.productId).name : 'Plans & payment';
+      const name = state ? prediction.name : 'Plans & payment';
       if (element.textContent !== name) element.textContent = name;
     });
     if (!state) return;

@@ -50,9 +50,9 @@ export function createApp({config,auth,mailer,sms={ready:false,development:false
     } catch {return json(res,503,{error:'service_unavailable',message:'Product access is temporarily unavailable.'});}
     res.writeHead(302,{Location:getProductProductionUrl(product.id)});res.end();return true;
   };
-  const server=createStaticServer({root,beforeFile:async(req,res,{realRoot,realFile})=>{
+  const server=createStaticServer({root,beforeFile:async(req,res,{realRoot,realFile,search})=>{
     const resolved='/'+path.relative(realRoot,realFile).split(path.sep).join('/').toLowerCase();
-    const retired = retiredResearchRedirect(resolved, '');
+    const retired = retiredResearchRedirect(resolved, search);
     if (retired) { res.writeHead(302, {Location: retired, 'Cache-Control': 'no-store'}); res.end(); return true; }
     const product=PRODUCTS.find(item=>resolved.startsWith(item.url+'/'));
     return product?protectProduct(req,res,product):false;

@@ -24,7 +24,7 @@ function accountMenu() {
 
 function checkoutHeader() {
   return `<a class="skip-link" href="#main-content">Skip to content</a><header class="checkout-header"><div class="checkout-header-inner">
-    <a class="checkout-brand" href="https://research.arvivatherap.com/" data-checkout-return><img src="/assets/images/33300796.jpg" alt="" width="34" height="48"><span><strong translate="no">Arviva</strong><span data-checkout-product>Research Platform</span></span></a>
+    <a class="checkout-brand" href="https://thesis.arvivatherap.com/" data-checkout-return><img src="/assets/images/33300796.jpg" alt="" width="34" height="48"><span><strong translate="no">Arviva</strong><span data-checkout-product>Prediction Platform</span></span></a>
     <div class="checkout-header-actions"><span class="checkout-header-context">Plans &amp; payment</span>${languageToggle()}${accountMenu()}</div>
     ${renderAccessAnnouncement()}
   </div></header>`;

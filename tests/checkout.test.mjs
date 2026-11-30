@@ -6,19 +6,18 @@ import * as checkout from '../src/checkout.js';
 test('checkout returns to the selected product and keeps local previews on localhost', () => {
   assert.equal(typeof checkout.getCheckoutReturnUrl, 'function');
   const base = 'https://arvivatherap.com/plans?product=module-01';
-  assert.equal(checkout.getCheckoutReturnUrl('?product=module-01', base), 'https://research.arvivatherap.com/');
   assert.equal(checkout.getCheckoutReturnUrl('?product=module-02', base), 'https://thesis.arvivatherap.com/');
-  assert.equal(checkout.getCheckoutReturnUrl('?product=module-01', 'http://127.0.0.1:4173/plans'), 'https://research.arvivatherap.com/');
   assert.equal(checkout.getCheckoutReturnUrl('?product=module-02', 'http://localhost:4173/plans'), 'http://localhost:4173/prediction-demo.html');
   assert.equal(checkout.getCheckoutReturnUrl('?product=https://untrusted.example', base), '/intelligent');
 });
 
 test('upgrade URLs preserve an allowlisted product, never a caller-supplied destination', () => {
-  assert.equal(getCheckoutUrl('module-01'), '/plans?product=module-01');
+  assert.equal(getCheckoutUrl('module-01'), null);
+  assert.equal(createCheckoutState('?product=module-01'), null);
   assert.equal(getCheckoutUrl('module-02'), '/plans?product=module-02');
   for (const id of ['', undefined, '__proto__', 'https://example.com']) assert.equal(getCheckoutUrl(id), null);
   assert.equal(getCheckoutProduct('?product=module-02').name, 'Prediction Platform');
-  assert.equal(getCheckoutProduct('').id, 'module-01');
+  assert.equal(getCheckoutProduct(''), null);
   assert.equal(getCheckoutProduct('?product=other'), null);
   assert.equal(getCheckoutProduct('?product='), null);
 });
@@ -49,7 +48,7 @@ test('plan and method selections survive going back without creating a payment o
 test('invalid products and selections cannot enter a misleading checkout state', () => {
   assert.equal(createCheckoutState('?product=unavailable'), null);
   assert.equal(transitionCheckout(null, { type: 'continue' }), null);
-  const initial = createCheckoutState('');
+  const initial = createCheckoutState('?product=module-02');
   assert.equal(transitionCheckout(initial, { type: 'select-plan', value: '__proto__' }), initial);
   assert.equal(transitionCheckout(initial, { type: 'select-method', value: 'wechat' }), initial);
   const payment = transitionCheckout(initial, { type: 'continue' });
