@@ -1,6 +1,10 @@
 # PostgreSQL 登录部署
 
-## 当前部署与主域名迁移（2026-11-01）
+## 官网发布基线（2026-11-30）
+
+官网服务器的 `/srv/arviva` 使用 `main`，上游为 `origin/main`。统一基线时运行的应用版本为 `afd82a4`。以 `arviva` 用户运行 `git -C /srv/arviva status -sb` 和 `git -C /srv/arviva rev-parse HEAD` 可查看分支和提交。核对线上应用时，同时查看发布记录和公网响应。仅同步文档时，运行中的应用和构建产物可继续使用。
+
+## 主域名迁移记录（2026-11-01）
 
 正式地址为 <https://arvivatherap.com/home>，`www.arvivatherap.com` 通过 308 跳转到主域名。主域名与 `www` 的 A 记录均指向 `47.82.97.195`，TTL 600 秒。`new` 解析、对应 Nginx 站点及 Certbot 证书已退出使用；旧平台内容和备份保留。邮箱 MX、客户端记录及两个产品域名保持不变。
 
@@ -8,7 +12,7 @@
 
 主域名证书包含 apex 与 `www`，位于 `/etc/letsencrypt/live/arvivatherap.com`，本次签发到期日为 2027-01-30。续期已改用 `/var/www/arviva-acme` 的 HTTP-01 webroot，`certbot reconfigure` 模拟续期和 Nginx 部署钩子均成功，`certbot.timer` 为 active。
 
-本机和服务器各 34 项针对性测试、公网 54 项检查通过；用户实测主域名登录和 Research 弹窗成功。服务器基线 `1c719096822fef281e6817d086ff531c6b8583ea` 加两文件现场补丁；源码、测试和迁移文档维护在 `feat/domain-migration-20261101` 分支。后续部署前须确认目标提交包含补丁并整合服务器工作树，不能将原 main 版本直接覆盖上线。备份、最终复核与回退方法见 [域名迁移记录](domain-migration-20261101.md)。以下带日期的早期发布快照仅作历史记录；新环境模板已使用正式主域名。
+迁移时本机和服务器各 34 项针对性测试、公网 54 项检查通过，用户实测主域名登录和 Research 弹窗成功。当时服务器基于 `1c719096822fef281e6817d086ff531c6b8583ea` 加两文件现场补丁。该补丁已通过 `392ae8f` 纳入 `main`。备份、最终复核与回退方法见[域名迁移记录](domain-migration-20261101.md)。
 
 ## Research 平台与研发列表发布（2026-10-20）
 
@@ -285,7 +289,7 @@ sudo -u arviva bash -c 'cd /srv/arviva && npm run build && node --env-file=.env 
 - 核对阿里云短信套餐、账号授权及公网访问。路径改名本身不需要更改 DNS、安全组或证书；只有检查发现实际需要时才修改。付费、授权、密钥等敏感操作按用户要求停在操作页面，由用户完成。
 - 发布后检查新官网邮箱和短信登录、产品资格和旧路径跳转；另检查原站 `arvivatherap.com/sy` 与企业邮箱 DNS 记录不受影响。
 
-提交并推送代码不会自动更新服务器。以下是常规更新示例；2026-11-01 的域名迁移维护在 `feat/domain-migration-20261101`，尚未合并至 main。须先确认目标 main 包含域名补丁，并整合服务器的两文件现场修改，再执行下列拉取。保留已有环境配置与数据库：
+发布应用版本时，从 `origin/main` 核对本次要部署的提交和服务器工作区状态。以下示例适用于需要安装依赖、执行迁移、重新构建并重启服务的版本。具体步骤取决于本次变更。
 
 ```bash
 sudo systemctl start arviva-backup.service
