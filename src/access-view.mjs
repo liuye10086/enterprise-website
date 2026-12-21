@@ -31,18 +31,16 @@ export function renderAccessDialogs() {
 
 function medicineModule(product) {
   const research = product.id === 'module-01';
-  const status = research ? '' : `<span class="product-status" data-product-status="${product.id}">Sign in required</span>`;
+  // Before scripts load, the public Prediction route also works in local preview.
+  const href = research ? `${RESEARCH_URL}/` : product.url;
   const description = research
     ? `<ul class="module-destination module-features">${copy.platforms.research.map(feature => `<li>${e(feature)}</li>`).join('')}</ul>`
     : `<p class="module-destination">${e(copy.platforms.prediction)}</p>`;
-  const actions = research
-    ? `<a class="module-open research-link" href="${RESEARCH_URL}/" aria-labelledby="${product.id}-title ${product.id}-action"><span id="${product.id}-action">Open product</span>${arrow}</a>`
-    : `<p class="module-trial-note"><span aria-hidden="true">✓</span> Sign in to open the platform</p>
-      <button type="button" class="module-open" data-product-open="${product.id}" aria-labelledby="${product.id}-title ${product.id}-action"><span id="${product.id}-action" data-product-cta="${product.id}">Open product</span>${arrow}</button>
-      <p class="login-status" data-product-error="${product.id}" role="status" hidden></p>`;
   return `<article class="medicine-module" id="${product.url.slice(1)}" aria-labelledby="${product.id}-title">
-    <div class="module-topline"><span class="module-number">${product.number}</span>${status}</div>
-    <h2 id="${product.id}-title">${product.name}</h2>${description}${actions}</article>`;
+    <div class="module-topline"><span class="module-number">${product.number}</span></div>
+    <h2 id="${product.id}-title">${product.name}</h2>${description}
+    <a class="module-open" href="${href}" data-product-link="${product.id}" aria-labelledby="${product.id}-title ${product.id}-action"><span id="${product.id}-action">Open product</span>${arrow}</a>
+  </article>`;
 }
 
 export function medicineModules() {
@@ -50,6 +48,5 @@ export function medicineModules() {
     <div class="medicine-modules">${PRODUCTS.map(medicineModule).join('')}</div>
     <div class="demo-notice" data-demo-notice hidden><span class="demo-badge">INTERACTIVE PREVIEW</span><p>Local sign-in preview. No email is sent.</p></div>
     <p class="storage-note" data-storage-note hidden></p>
-    <noscript><p class="storage-note">Enable JavaScript to use the product access preview.</p></noscript>
   </section>`;
 }

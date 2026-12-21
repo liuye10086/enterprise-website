@@ -39,14 +39,12 @@ test('research trial eligibility is owned by PostgreSQL and independent of the i
     const rejectsWith = (promise, status, code) => assert.rejects(promise, error => error.status === status && error.code === code);
     const grants = async userId => (await pool.query('SELECT g.* FROM arviva_product_grants g JOIN arviva_sessions s ON s.token_digest = g.token_digest WHERE s.user_id = $1', [userId])).rows;
 
-    await t.test('checking access does not consume the trial or change login-only entry', async () => {
+    await t.test('checking Research access does not consume a trial or create a grant', async () => {
       const f = await fixture();
       assert.equal(typeof f.service.getResearchAccess, 'function', 'the server must expose the independent research access check');
       assert.deepEqual(await f.service.getResearchAccess(null), signedOut(f));
       assert.deepEqual(await f.service.getResearchAccess('forged'), signedOut(f));
       for (let i = 0; i < 2; i++) assert.deepEqual(await f.service.getResearchAccess(f.token), { authenticated: true, access: 'trial-available', trialExpiresAt: null, serverNow: serverTime(f) });
-      assert.equal((await f.service.enterProduct(f.token, 'module-01')).url, 'https://research.arvivatherap.com');
-      assert.equal(await f.service.canViewProduct(f.token, 'module-01'), true);
       assert.equal((await f.service.getSession(f.token)).products['module-01'].trialUsed, false);
       assert.equal((await grants(f.userId)).length, 0);
     });

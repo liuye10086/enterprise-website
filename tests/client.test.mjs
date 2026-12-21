@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import { createEmailDraft } from '../src/main.js';
 import * as client from '../src/main.js';
 
+test('product links use fixed public targets and keep the Prediction preview on loopback only', () => {
+  for (const [origin, predictionUrl] of [
+    ['https://arvivatherap.com', 'https://thesis.arvivatherap.com/'],
+    ['https://localhost.example.com', 'https://thesis.arvivatherap.com/'],
+    ['http://127.0.0.1:4173', 'http://127.0.0.1:4173/prediction-demo.html'],
+    ['http://localhost:4174', 'http://localhost:4174/prediction-demo.html'],
+  ]) {
+    const links = ['module-01','module-02'].map(productLink => ({dataset:{productLink}}));
+    client.initializeProductLinks({querySelectorAll: selector => selector === '[data-product-link]' ? links : []}, origin + '/intelligent?next=https://example.org');
+    assert.equal(links[0].href, 'https://research.arvivatherap.com/');
+    assert.equal(links[1].href, predictionUrl);
+  }
+});
+
 test('email draft preserves a message without injecting URL parameters', () => {
   const draft = createEmailDraft({name:'Jane & Co',email:'jane@example.com',subject:'R&D? next=1',message:'Hello\nA + B & C'});
   const url = new URL(draft);

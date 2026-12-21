@@ -1,11 +1,8 @@
 import {
-  PRODUCTS,
   createDemoState,
   normalizeDemoState,
-  getProductAccess,
   signInDemo,
   signOutDemo,
-  getProductDestination,
 } from './access-state.js';
 import { updateAccountTrigger } from './account-trigger.js';
 import { initializeAccountMenu } from './account-menu.js';
@@ -24,14 +21,11 @@ export function initializeAccess(onOpen = () => {}, profile = {}) {
   const accountMenu = initializeAccountMenu();
 
   const demoEnabled = DEMO_HOSTS.has(window.location.hostname);
-  const productById = new Map(PRODUCTS.map(product => [product.id, product]));
-  const ignoredCloseEvents = new Map();
   let state = createDemoState();
   let storage = null;
   let storageAvailable = demoEnabled;
-  let currentDialog = null;
+  let ignoredCloseEvents = 0;
   let returnTarget = null;
-  let pendingProduct = null;
   let issuedEmail = null;
 
   if (demoEnabled) {
@@ -61,7 +55,7 @@ export function initializeAccess(onOpen = () => {}, profile = {}) {
   }
 
   function signedIn() {
-    return demoEnabled && getProductAccess(state, PRODUCTS[0].id) !== 'signed-out';
+    return demoEnabled && state.signedIn;
   }
 
   function setText(selector, value, root = document) {
@@ -97,18 +91,10 @@ export function initializeAccess(onOpen = () => {}, profile = {}) {
     updateAccountTrigger(document, authenticated ? 'Demo account' : '');
     accountMenu?.setAuthenticated(authenticated);
     accountMenu?.setBusy(false);
-    setHidden('[data-demo-panel]', true);
     setHidden('[data-demo-notice]', !demoEnabled);
     setHidden('[data-storage-note]', !demoEnabled || storageAvailable);
     if (demoEnabled && !storageAvailable) {
       setText('[data-storage-note]', 'Preview storage is unavailable. This page will keep your demo progress in memory; refreshing or changing pages will reset it.');
-    }
-    setText('[data-demo-session]', authenticated ? 'Signed in to the demo account.' : 'Signed out. Log in to simulate product access.');
-    for (const product of PRODUCTS) {
-      const access = !demoEnabled ? 'unavailable' : authenticated ? 'ready' : 'signed-out';
-      setText(`[data-product-status="${product.id}"]`, authenticated ? 'Signed in' : demoEnabled ? 'Sign in required' : 'Access unavailable');
-      document.querySelectorAll(`[data-product-status="${product.id}"]`).forEach(element => { element.dataset.state = access; });
-      setText(`[data-product-cta="${product.id}"]`, authenticated ? 'Open product' : 'Log in to continue');
     }
     renderLogin();
     profile.onSession?.({ authenticated });
@@ -128,76 +114,34 @@ export function initializeAccess(onOpen = () => {}, profile = {}) {
     setHidden('[data-login-demo]', !demoEnabled || authenticated, loginDialog);
     setText('#login-title', authenticated ? 'Demo account' : demoEnabled ? 'Preview sign-in' : 'Welcome back', loginDialog);
     setText('#login-description', authenticated
-      ? 'You are signed in to the local preview. Open either platform to continue.'
-      : demoEnabled ? 'Use your email and the demo code to preview the product access flow.'
+      ? 'You are signed in to the local preview.'
+      : demoEnabled ? 'Use your email and the demo code to preview sign-in.'
         : 'Log in with your email. No password needed.', loginDialog);
     setText('#login-availability', demoEnabled
       ? `Demo only. No real account, verification email or payment is created.${storageAvailable ? '' : ' Preview storage is unavailable; refreshing or changing pages resets this session.'}`
       : 'Email sign-in is not available yet. No verification emails can be sent.', loginDialog);
   }
 
-  function closeDialog(dialog) {
-    if (!dialog?.open) return;
-    ignoredCloseEvents.set(dialog, (ignoredCloseEvents.get(dialog) || 0) + 1);
-    dialog.close();
-  }
-
-  function focusDialog(dialog) {
-    const target = dialog === loginDialog
-      ? signedIn() ? dialog.querySelector('[data-demo-logout]') : email
-      : dialog.querySelector('section:not([hidden]) button:not([hidden]):not(:disabled)');
-    (target || dialog.querySelector('button:not(:disabled)') || dialog).focus();
-  }
-
-  function showDialog(dialog) {
-    onOpen();
-    accountMenu?.close();
-    if (currentDialog && currentDialog !== dialog) closeDialog(currentDialog);
-    currentDialog = dialog;
-    if (!dialog.open) dialog.showModal();
-    focusDialog(dialog);
-  }
-
   function dismissFlow() {
     accountMenu?.close();
     const trigger = returnTarget;
-    const closingDialog = currentDialog;
-    currentDialog = null;
-    pendingProduct = null;
     returnTarget = null;
-    closeDialog(closingDialog);
+    if (loginDialog.open) {
+      ++ignoredCloseEvents;
+      loginDialog.close();
+    }
     resetLogin();
     if (trigger?.isConnected) trigger.focus();
   }
 
-  function openProduct(product) {
-    if (!demoEnabled || !signedIn()) return;
-    const destination = getProductDestination(product.id, window.location.href);
-    dismissFlow();
-    window.location.assign(destination);
-  }
-
-  function openAccess(productId, trigger) {
-    const product = productById.get(productId);
-    if (!product) return;
-    announce('');
-    pendingProduct = productId;
-    returnTarget = trigger;
-    if (signedIn()) { openProduct(product); return; }
-    resetLogin();
-    renderLogin();
-    showDialog(loginDialog);
-  }
-
-  function wireDialog(dialog, closeSelector) {
-    if (!dialog) return;
+  function wireLoginDialog(dialog) {
     let pointerStartedOutside = false;
     let pointerStart = null;
     const isOutside = event => {
       const bounds = dialog.getBoundingClientRect();
       return event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom;
     };
-    dialog.querySelector(closeSelector)?.addEventListener('click', dismissFlow);
+    dialog.querySelector('[data-login-close]')?.addEventListener('click', dismissFlow);
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
       dismissFlow();
@@ -205,10 +149,9 @@ export function initializeAccess(onOpen = () => {}, profile = {}) {
     dialog.addEventListener('close', () => {
       pointerStartedOutside = false;
       pointerStart = null;
-      // A queued close from the previous dialog must not dismiss a new flow.
-      const ignored = ignoredCloseEvents.get(dialog) || 0;
-      if (ignored) { ignoredCloseEvents.set(dialog, ignored - 1); return; }
-      if (currentDialog === dialog && !dialog.open) dismissFlow();
+      // Ignore the queued close event when dismissFlow already reset the dialog.
+      if (ignoredCloseEvents) { --ignoredCloseEvents; return; }
+      if (!dialog.open) dismissFlow();
     });
     dialog.addEventListener('keydown', event => {
       if (event.key !== 'Tab' || !dialog.open) return;
@@ -243,7 +186,7 @@ export function initializeAccess(onOpen = () => {}, profile = {}) {
     });
   }
 
-  wireDialog(loginDialog, '[data-login-close]');
+  wireLoginDialog(loginDialog);
   document.querySelectorAll('[data-login-open]').forEach(trigger => trigger.addEventListener('click', () => {
     announce('');
     if (signedIn() && accountMenu?.owns(trigger)) {
@@ -252,14 +195,14 @@ export function initializeAccess(onOpen = () => {}, profile = {}) {
       accountMenu.toggle();
       return;
     }
-    pendingProduct = null;
     returnTarget = trigger;
     resetLogin();
     renderLogin();
-    showDialog(loginDialog);
-  }));
-  document.querySelectorAll('[data-product-open]').forEach(trigger => trigger.addEventListener('click', () => {
-    openAccess(trigger.dataset.productOpen, trigger);
+    onOpen();
+    accountMenu?.close();
+    if (!loginDialog.open) loginDialog.showModal();
+    const target = signedIn() ? loginDialog.querySelector('[data-demo-logout]') : email;
+    (target || loginDialog.querySelector('button:not(:disabled)') || loginDialog).focus();
   }));
   email.addEventListener('input', () => {
     loginStatus.textContent = '';
@@ -303,7 +246,7 @@ export function initializeAccess(onOpen = () => {}, profile = {}) {
     const loginEmail = email.value.trim().toLowerCase();
     updateState(signInDemo(state));
     dismissFlow();
-    announce('Signed in successfully. Choose a platform to continue.');
+    announce('Signed in successfully.');
     profile.onSignIn?.({ authenticated: true, email: loginEmail, profileComplete: false });
   });
 
@@ -318,7 +261,6 @@ export function initializeAccess(onOpen = () => {}, profile = {}) {
     if (!event.persisted) return;
     dismissFlow();
     // BFCache retains the old closure; another page may have changed this session.
-    // Read the current stored state before allowing any new access actions.
     restoreState();
     refreshPage();
     announce('');

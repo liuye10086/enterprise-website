@@ -68,6 +68,19 @@ test('legacy section and article GET/HEAD addresses redirect to fixed readable r
   assert.equal((await request('/%67ywm')).headers.location, '/about');
 });
 
+test('static preview opens the local Prediction demo from legacy paths without any session', async t => {
+  const request = await fixture(t);
+  for (const path of ['/prediction-platform', '/prediction-platform/', '/prediction-platform/index.html', '/prediction%2dplatform']) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await request(path+'?next=https://example.com/', {method});
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.location, '/prediction-demo.html');
+      assert.equal(response.headers['cache-control'], 'no-store');
+    }
+  }
+  assert.equal((await request('/prediction-platform', {method: 'POST'})).status, 405);
+});
+
 test('redirects accept only known safe local GET/HEAD paths after request guards', async t => {
   const request = await fixture(t);
   for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS']) {

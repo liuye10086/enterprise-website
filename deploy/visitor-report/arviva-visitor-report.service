@@ -1,0 +1,27 @@
+[Unit]
+Description=Arviva daily website visitor report
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=arviva
+Group=arviva
+SupplementaryGroups=adm
+WorkingDirectory=/opt/arviva-visitor-report
+EnvironmentFile=/etc/arviva-visitor-report.env
+ExecStart=/usr/local/bin/node --env-file=/srv/arviva/.env scripts/visitor-report.mjs --send
+StateDirectory=arviva-visitor-report
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+TemporaryFileSystem=/var/log:ro
+BindReadOnlyPaths=/var/log/nginx
+TimeoutStartSec=3min
+Restart=on-failure
+RestartSec=5min

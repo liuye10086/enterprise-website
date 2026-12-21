@@ -63,13 +63,19 @@ npm run test:auth
 
 认证集成测试使用 `.env` 中的 `TEST_DATABASE_URL`；必须指向专用测试库，不能指向生产库。`npm test` 同时包含页面、素材和原有演示回归。
 
+## 官网访客日报
+
+官网服务器每天北京时间 09:00 发送昨天的官网访问情况。邮件列出主站独立 IP、页面初始化和多页浏览记录，并通过离线库汇总 IP 大致归属地与网络服务商。脚本默认只预览，定时任务独立于官网服务运行。统计口径、私密收件配置和维护步骤见[官网访客日报](docs/visitor-report.md)。
+
 ## 登录与产品访问
+
+官网产品入口对所有访客开放。邮箱账号登录后可以查看和修改本人的个人资料。首页和联系页表单生成邮件草稿，由访客自行发送至 `BD@arvivatherap.com`。登录或保存资料不会自动发送联络邮件。
 
 顶部 **Log in** 支持邮箱或中国大陆手机号与六位验证码登录，首次验证成功自动注册，无需密码。验证码 10 分钟有效、最多尝试 5 次，同一目标发送间隔至少 60 秒；会话最长 7 天，退出会撤销服务端会话。数据库保存验证码和会话令牌的摘要，不保存其明文。
 
 在 `/intelligent` 点击 **Research Platform** 会直接打开 [PaperAssist](https://research.arvivatherap.com/)，可在新平台登录。本地预览也使用这一地址。旧 Research 占位页、试用入口和工作台的页面地址会跳转至新平台。原六页中英文介绍保存在 [离线介绍](docs/research-introduction.html)，未加入官网构建。
 
-**Prediction Platform** 沿用官网登录流程。登录成功后再次点击即可进入产品站，本机预览打开 `/prediction-demo.html`。Prediction 的套餐预览位于 `/plans?product=module-02`。旧的 Research 套餐链接（包括不带参数的 `/plans`）跳转到 PaperAssist。Prediction 子域名使用构建产物 `dist/prediction-demo.html` 作为站点首页。
+**Prediction Platform** 直接打开 [Prediction 预览站](https://thesis.arvivatherap.com/)，本机预览打开 `/prediction-demo.html`。Prediction 的套餐预览位于 `/plans?product=module-02`。旧的 Research 套餐链接（包括不带参数的 `/plans`）跳转到 PaperAssist。Prediction 子域名使用构建产物 `dist/prediction-demo.html` 作为站点首页。
 
 阿里云已于 2026-10-16 添加 `research` 和 `thesis` 两条 A 记录，指向 `47.82.97.195`（TTL 600 秒），两个子域名均已启用 HTTPS。产品站使用新增的独立 Nginx 配置 `arviva-products`；原有 Nginx 文件及链接、`.env` 和 `.env.test` 的发布前后校验结果一致。证书、备份、验证与回滚记录见 [部署说明](docs/postgresql-deployment.md)。未来迁往新服务器时再更换对应记录。
 
@@ -77,8 +83,8 @@ npm run test:auth
 
 仅在 `npm run dev` 的本机静态入口启用，并显示 Preview / Demo：
 
-1. 输入格式有效的邮箱，点击 **Send code**，使用页面显示的 `123456` 演示登录，不会发邮件或创建真实账号。
-2. 点击 Prediction 模块可验证演示登录。Research 模块直接打开独立部署的 PaperAssist。
+1. 点击顶部 **Log in**，输入格式有效的邮箱，点击 **Send code**，使用页面显示的 `123456` 演示登录，不会发邮件或创建真实账号。
+2. 无论是否登录，点击 Prediction 均打开本机演示页，点击 Research 均打开 PaperAssist。
 3. 顶部 **Demo account** 可退出。演示登录不会消耗历史试用或创建支付记录。
 
 演示使用同一个示例账号，`sessionStorage` 的 `arviva-access-preview-v1` 只保存演示登录标记与产品资格，不保存邮箱、验证码或令牌。它与 PostgreSQL 账号、试用额度完全独立，不作为生产鉴权。
@@ -90,7 +96,7 @@ npm run test:auth
 - `src/styles.css`：电脑与手机样式。
 - `src/brand-theme.css`：全站 AI 生物医药主题；首页保留原有布局，轮播默认每 5 秒切换，手动切换后重新计时，后台页面或系统要求减少动态效果时暂停。
 - `src/main.js`、`src/runtime-config.js`：页面交互与 live/demo 入口切换；真实服务器提供 live 配置。
-- `src/access-live.js`：邮箱、手机号登录与服务端产品访问交互。
+- `src/access-live.js`：邮箱和手机号登录、会话更新与退出。
 - `src/access.js`、`src/access-state.js`：静态演示逻辑及 `PRODUCTS` 产品名称、目标配置。
 - `src/access-view.mjs`：产品卡片和登录窗口模板。
 - `src/prediction-demo.html` 用于 Prediction 本地预览。
@@ -109,7 +115,7 @@ npm run test:auth
 
 本应用收到旧栏目 `/sy`、`/gywm`、`/kyfw`、`/ythpt`、`/tzzzq`、`/xwzx`、`/lxwm` 或五个旧 `/newsinfo/<ID>.html` 地址时，对 GET/HEAD 请求返回 308 跳转到对应新地址，并原样保留查询参数。栏目尾斜杠、`/index.html` 别名及新文章地址的相同别名也跳转到标准地址，不生成重复的旧内容页。新增文章需先在 `src/routes.mjs` 登记固定英文地址。跳转只作用于运行本应用的站点，不会更改原建站平台或域名配置。
 
-`/intelligent` 为 **Super Intelligent Medicine**，两个入口使用 **Research Platform** 和 **Prediction Platform**，产品 ID 不变。Research 直达新平台，Prediction 使用官网登录；旧 `/research-platform`、`/prediction-platform` 地址保留兼容处理。`/drug-design` 为 **Innovative Drug Design**，包含研发平台、总部与生产介绍。用户弃用的两张 About Us 背景未使用。
+`/intelligent` 为 **Super Intelligent Medicine**，两个入口使用 **Research Platform** 和 **Prediction Platform**，产品 ID 不变。两个入口和旧地址 `/research-platform`、`/prediction-platform` 均无需官网登录。`/drug-design` 为 **Innovative Drug Design**，包含研发平台、总部与生产介绍。用户弃用的两张 About Us 背景未使用。
 
 首页使用原来的 3 个本地 SD 视频。用户下载的 `AD 英.mp4` 已在本机归档为 `backup/2026-10-10/videos/ad-en-original.mp4`，不进入 Git 仓库且未加入首页；其编码为 HEVC、实际容器为 QuickTime/MOV，以后用于网页播放时应转换成兼容格式。
 

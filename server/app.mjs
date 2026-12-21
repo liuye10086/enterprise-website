@@ -1,8 +1,8 @@
 import path from 'node:path';
 import {isIP} from 'node:net';
 import {createStaticServer} from '../scripts/server.mjs';
-import {PRODUCTS, getProductProductionUrl} from '../src/access-state.js';
-import {ROUTES, retiredResearchRedirect} from '../src/routes.mjs';
+import {PRODUCTS, getProductDestination, getProductProductionUrl} from '../src/access-state.js';
+import {retiredResearchRedirect} from '../src/routes.mjs';
 
 const COOKIE='arviva_session';
 const SESSION_SECONDS=7*24*60*60;
@@ -42,20 +42,20 @@ function clientIp(req,config) {
 }
 export function createApp({config,auth,mailer,sms={ready:false,development:false},root}) {
   const sessionView=state=>({...state,phone:state.phone??null,profileComplete:state.authenticated&&state.email?state.profileComplete===true:null,mailReady:mailer.ready,developmentMail:mailer.development,smsReady:sms.ready,developmentSms:sms.development});
-  const protectProduct=async(req,res,product)=>{
+  const redirectProduct=(req,res,product)=>{
     res.setHeader('Cache-Control','no-store');
     if(!['GET','HEAD'].includes(req.method))return json(res,405,{error:'method_not_allowed',message:'Method not allowed.'},{Allow:'GET, HEAD'});
-    try {
-      if(!await auth.canViewProduct(tokenFrom(req),product.id)){res.writeHead(302,{Location:ROUTES.intelligent});res.end();return true;}
-    } catch {return json(res,503,{error:'service_unavailable',message:'Product access is temporarily unavailable.'});}
-    res.writeHead(302,{Location:getProductProductionUrl(product.id)});res.end();return true;
+    const destination=config.production===false
+      ? getProductDestination(product.id,config.origin)
+      : getProductProductionUrl(product.id);
+    res.writeHead(302,{Location:destination});res.end();return true;
   };
-  const server=createStaticServer({root,beforeFile:async(req,res,{realRoot,realFile,search})=>{
+  const server=createStaticServer({root,beforeFile:(req,res,{realRoot,realFile,search})=>{
     const resolved='/'+path.relative(realRoot,realFile).split(path.sep).join('/').toLowerCase();
     const retired = retiredResearchRedirect(resolved, search);
     if (retired) { res.writeHead(302, {Location: retired, 'Cache-Control': 'no-store'}); res.end(); return true; }
     const product=PRODUCTS.find(item=>resolved.startsWith(item.url+'/'));
-    return product?protectProduct(req,res,product):false;
+    return product?redirectProduct(req,res,product):false;
   },beforeRequest:async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','same-origin');
@@ -68,7 +68,8 @@ export function createApp({config,auth,mailer,sms={ready:false,development:false
     }
     const canonical=path.posix.normalize(pathname).toLowerCase().replace(/\/$/,'').replace(/\/index\.html$/,'');
     const product=PRODUCTS.find(item=>item.url===canonical);
-    if(product && product.id !== 'module-01' && await protectProduct(req,res,product))return true;
+    // Research and its retired aliases are handled together by the static server.
+    if(product && product.id !== 'module-01')return redirectProduct(req,res,product);
     if(!pathname.startsWith('/api/'))return false;
     try {
       if(pathname==='/api/session'){
@@ -89,6 +90,7 @@ export function createApp({config,auth,mailer,sms={ready:false,development:false
       if(req.headers.origin!==config.origin||req.headers['sec-fetch-site']==='cross-site')throw fail(403,'invalid_origin','This request must come from this website.');
       if(req.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/json')throw fail(415,'invalid_content_type','Use application/json.');
       const body=await bodyFrom(req);
+      if(enter)return json(res,200,{url:getProductProductionUrl(enter[1])});
       const token=tokenFrom(req),ip=clientIp(req,config);
       if(pathname==='/api/research/trial')return json(res,200,await auth.startResearchTrial(token));
       if(pathname==='/api/profile')return json(res,200,await auth.saveProfile(token,body));
@@ -114,7 +116,6 @@ export function createApp({config,auth,mailer,sms={ready:false,development:false
         await auth.logout(token);
         return json(res,200,{ok:true},{'Set-Cookie':cookie(config,'',0)});
       }
-      return json(res,200,await auth.enterProduct(token,enter[1]));
     } catch(error) {
       const expected=Number.isInteger(error.status)&&error.status>=400&&error.status<=599;
       return json(res,expected?error.status:503,{error:expected?error.code:'service_unavailable',message:expected?error.message:'The service is temporarily unavailable. Please try again later.'});

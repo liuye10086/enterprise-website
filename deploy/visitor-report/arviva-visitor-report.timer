@@ -1,0 +1,10 @@
+[Unit]
+Description=Send the Arviva visitor report daily at 09:00 Beijing time
+
+[Timer]
+OnCalendar=*-*-* 09:00:00 Asia/Shanghai
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

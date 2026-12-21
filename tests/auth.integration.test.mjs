@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createApp } from '../server/app.mjs';
 import { migrate } from '../scripts/migrate.mjs';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const skip = databaseUrl ? false : 'TEST_DATABASE_URL is not set; real PostgreSQL integration tests require a dedicated database.';
 
-test('PostgreSQL authentication and product authorization', { skip }, async (t) => {
+test('PostgreSQL authentication and product history', { skip }, async (t) => {
   const { Pool } = await import('pg');
   const { createAuthService } = await import('../server/auth-service.mjs');
   const schema = `arviva_test_${randomBytes(12).toString('hex')}`;
@@ -78,7 +81,7 @@ test('PostgreSQL authentication and product authorization', { skip }, async (t) 
       assert.equal(session.email, legacyEmail);
       assert.equal(session.phone, null);
       assert.deepEqual(session.products, { 'module-01': { trialUsed: true, paid: true }, 'module-02': { trialUsed: true, paid: false } });
-      assert.equal(await f.service.canViewProduct(legacyToken, 'module-02'), true);
+      assert.equal((await pool.query('SELECT product_id FROM arviva_product_grants WHERE token_digest = $1', [legacyDigest])).rows[0].product_id, 'module-02');
       const login = await f.service.verifyCode(legacyEmail, legacyCode, f.ip);
       assert.equal(login.phone, null);
       assert.equal((await pool.query('SELECT id FROM arviva_users WHERE email = $1', [legacyEmail])).rows[0].id, legacyUserId);
@@ -273,47 +276,72 @@ test('PostgreSQL authentication and product authorization', { skip }, async (t) 
       });
     }
 
-    await t.test('opens both products repeatedly without consuming trials or creating grants', async () => {
+    await t.test('product links and entry APIs leave trial and payment records unchanged before and after session expiry', async t => {
       const f = fixture();
       const login = await f.login();
-      const before = await f.service.getSession(login.token);
-      const entries = await Promise.all(Array.from({ length: 8 }, () => f.service.enterProduct(login.token, 'module-01')));
-      assert.ok(entries.every(result => result.url === 'https://research.arvivatherap.com'));
-      assert.equal(await f.service.canViewProduct(login.token, 'module-02'), true);
-      assert.deepEqual(await f.service.enterProduct(login.token, 'module-02'), { url: 'https://thesis.arvivatherap.com' });
-      assert.deepEqual(await f.service.getSession(login.token), before);
-      const grants = await pool.query('SELECT count(*)::int AS count FROM arviva_product_grants WHERE token_digest = $1', [createHash('sha256').update(login.token).digest('hex')]);
-      assert.equal(grants.rows[0].count, 0);
+      const root = await mkdtemp(path.join(os.tmpdir(), 'arviva-entry-'));
+      const config = { production: true };
+      const server = createApp({ config, auth: f.service, mailer: { ready: false }, root });
+      t.after(async () => {
+        server.closeAllConnections();
+        await new Promise(resolve => server.close(resolve));
+        await rm(root, { recursive: true, force: true });
+      });
+      await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+      const base = `http://127.0.0.1:${server.address().port}`;
+      config.origin = base;
+      const headers = { Cookie: `arviva_session=${login.token}`, Origin: base, 'Content-Type': 'application/json' };
+      const digest = createHash('sha256').update(login.token).digest('hex');
+      const history = async () => ({
+        entitlements: (await pool.query('SELECT * FROM arviva_product_entitlements WHERE user_id = (SELECT id FROM arviva_users WHERE email = $1) ORDER BY product_id', [f.email])).rows,
+        grants: (await pool.query('SELECT * FROM arviva_product_grants WHERE token_digest = $1', [digest])).rows,
+      });
+      await pool.query("UPDATE arviva_product_entitlements SET paid = true WHERE user_id = (SELECT id FROM arviva_users WHERE email = $1) AND product_id = 'module-02'", [f.email]);
+      const before = await history();
+      for (const authenticated of [true, false]) {
+        if (!authenticated) f.advance(7 * 24 * 60 * 60_000);
+        assert.equal((await f.service.getSession(login.token)).authenticated, authenticated);
+        for (const [id, route, destination] of [
+          ['module-01', '/research-platform', 'https://research.arvivatherap.com/'],
+          ['module-02', '/prediction-platform', 'https://thesis.arvivatherap.com'],
+        ]) {
+          const page = await fetch(base + route, { headers, redirect: 'manual' });
+          assert.equal(page.status, 302);
+          assert.equal(page.headers.get('location'), destination);
+          const entry = await fetch(`${base}/api/products/${id}/enter`, { method: 'POST', headers, body: '{}', redirect: 'manual' });
+          assert.equal(entry.status, 200);
+          assert.deepEqual(await entry.json(), { url: new URL(destination).origin });
+        }
+        assert.deepEqual(await history(), before);
+      }
     });
 
-    await t.test('used unpaid trials and missing entitlements do not restrict signed-in accounts', async () => {
+    await t.test('session reads preserve used trials and do not recreate missing entitlements', async () => {
       const f = fixture();
       const login = await f.login();
       await pool.query('UPDATE arviva_product_entitlements SET trial_used_at = now(), paid = false WHERE user_id = (SELECT id FROM arviva_users WHERE email = $1)', [f.email]);
       const history = await pool.query('SELECT * FROM arviva_product_entitlements WHERE user_id = (SELECT id FROM arviva_users WHERE email = $1) ORDER BY product_id', [f.email]);
-      for (const id of ['module-01', 'module-02']) {
-        assert.equal(await f.service.canViewProduct(login.token, id), true);
-        assert.deepEqual(await f.service.enterProduct(login.token, id), { url: id === 'module-01' ? 'https://research.arvivatherap.com' : 'https://thesis.arvivatherap.com' });
-      }
+      assert.deepEqual((await f.service.getSession(login.token)).products, {
+        'module-01': { trialUsed: true, paid: false }, 'module-02': { trialUsed: true, paid: false },
+      });
       assert.deepEqual((await pool.query('SELECT * FROM arviva_product_entitlements WHERE user_id = (SELECT id FROM arviva_users WHERE email = $1) ORDER BY product_id', [f.email])).rows, history.rows);
       await pool.query('DELETE FROM arviva_product_entitlements WHERE user_id = (SELECT id FROM arviva_users WHERE email = $1)', [f.email]);
-      for (const id of ['module-01', 'module-02']) {
-        assert.equal(await f.service.canViewProduct(login.token, id), true);
-        assert.deepEqual(await f.service.enterProduct(login.token, id), { url: id === 'module-01' ? 'https://research.arvivatherap.com' : 'https://thesis.arvivatherap.com' });
-      }
+      assert.deepEqual((await f.service.getSession(login.token)).products, login.products);
       assert.equal((await pool.query('SELECT count(*)::int AS count FROM arviva_product_entitlements WHERE user_id = (SELECT id FROM arviva_users WHERE email = $1)', [f.email])).rows[0].count, 0);
     });
 
-    await t.test('all valid sessions for the same user retain access beyond the old trial grant lifetime', async () => {
+    await t.test('trial expiration does not sign out other sessions for the account', async () => {
       const f = fixture();
       const first = await f.login();
-      await f.service.enterProduct(first.token, 'module-01');
+      await f.service.startResearchTrial(first.token);
       f.advance(60_000);
       const second = await f.login();
       f.advance(16 * 60_000);
       for (const token of [first.token, second.token]) {
-        assert.equal(await f.service.canViewProduct(token, 'module-01'), true);
-        assert.deepEqual(await f.service.enterProduct(token, 'module-01'), { url: 'https://research.arvivatherap.com' });
+        const session = await f.service.getSession(token);
+        assert.equal(session.authenticated, true);
+        assert.equal(session.products['module-01'].trialUsed, true);
+        assert.equal((await f.service.getResearchAccess(token)).access, 'trial-used');
       }
     });
 
@@ -321,42 +349,31 @@ test('PostgreSQL authentication and product authorization', { skip }, async (t) 
       const f = fixture();
       const login = await f.login();
       await pool.query('UPDATE arviva_product_entitlements SET paid = true WHERE user_id = (SELECT id FROM arviva_users WHERE email = $1) AND product_id = $2', [f.email, 'module-01']);
-      assert.equal(await f.service.canViewProduct(login.token, 'module-01'), true);
-      await f.service.enterProduct(login.token, 'module-01');
-      await f.service.enterProduct(login.token, 'module-01');
+      assert.equal((await f.service.getResearchAccess(login.token)).access, 'paid');
       assert.deepEqual((await f.service.getSession(login.token)).products['module-01'], { paid: true, trialUsed: false });
     });
 
-    await t.test('rejects missing sessions and revokes access on logout or session expiration', async () => {
+    await t.test('missing, revoked and expired sessions cannot start a Research trial', async () => {
       const f = fixture();
       const signedOut = { authenticated: false, email: null, phone: null, profileComplete: null, products: { 'module-01': { trialUsed: false, paid: false }, 'module-02': { trialUsed: false, paid: false } } };
       assert.deepEqual(await f.service.getSession(), signedOut);
       assert.deepEqual(await f.service.getSession('untrusted-token'), signedOut);
-      assert.equal(await f.service.canViewProduct(null, 'module-01'), false);
-      await rejectsWith(f.service.enterProduct(null, 'module-01'), 401, 'AUTH_REQUIRED');
+      await rejectsWith(f.service.startResearchTrial(null), 401, 'AUTH_REQUIRED');
       const login = await f.login();
-      await f.service.enterProduct(login.token, 'module-01');
       await f.service.logout(login.token);
       assert.deepEqual(await f.service.getSession(login.token), signedOut);
-      assert.equal(await f.service.canViewProduct(login.token, 'module-01'), false);
+      await rejectsWith(f.service.startResearchTrial(login.token), 401, 'AUTH_REQUIRED');
       f.advance(60_000);
       const renewed = await f.login();
       f.advance(7 * 24 * 60 * 60_000);
       assert.deepEqual(await f.service.getSession(renewed.token), signedOut);
-      await rejectsWith(f.service.enterProduct(renewed.token, 'module-02'), 401);
-    });
-
-    await t.test('rejects invalid addresses and unknown product identifiers', async () => {
-      const f = fixture();
-      await rejectsWith(f.service.requestCode('not-an-address', f.ip), 400, 'INVALID_EMAIL');
-      await rejectsWith(f.service.enterProduct(null, 'not-a-product'), 404, 'PRODUCT_NOT_FOUND');
-      assert.equal(await f.service.canViewProduct(null, 'not-a-product'), false);
+      await rejectsWith(f.service.startResearchTrial(renewed.token), 401, 'AUTH_REQUIRED');
     });
 
     await t.test('rejects mailbox separators and malformed addresses while accepting plus addressing', async () => {
       const f = fixture();
       const invalid = [
-        'first,second@example.com', 'first;second@example.com', 'first:second@example.com',
+        'not-an-address', 'first,second@example.com', 'first;second@example.com', 'first:second@example.com',
         '"first"@example.com', 'first\\second@example.com', 'first\r\nBcc:other@example.com',
         'first\u0000last@example.com', '.first@example.com', 'first..last@example.com',
         'first.@example.com', 'first@-example.com', 'first@example-.com',
@@ -374,7 +391,7 @@ test('PostgreSQL authentication and product authorization', { skip }, async (t) 
       const login = await f.login();
       const result = await whileRowLocked(
         'SELECT s.token_digest FROM arviva_sessions s JOIN arviva_users u ON u.id = s.user_id WHERE u.email = $1 FOR UPDATE OF s', [f.email],
-        () => f.service.enterProduct(login.token, 'module-01'),
+        () => f.service.startResearchTrial(login.token),
         () => f.advance(7 * 24 * 60 * 60_000),
       );
       assert.equal(result.error?.status, 401);
@@ -390,7 +407,8 @@ test('PostgreSQL authentication and product authorization', { skip }, async (t) 
       assert.equal(first.email, '100001001@qq.com');
       assert.equal(second.email, '100001002@qq.com');
       assert.equal(first.phone, null);
-      await f.service.enterProduct(first.token, 'module-01');
+      await f.service.startResearchTrial(first.token);
+      assert.equal((await f.service.getSession(first.token)).products['module-01'].trialUsed, true);
       assert.equal((await f.service.getSession(second.token)).products['module-01'].trialUsed, false);
       const users = await pool.query('SELECT id FROM arviva_users WHERE email = ANY($1::text[])', [['100001001@qq.com', '100001002@qq.com']]);
       assert.equal(new Set(users.rows.map(({ id }) => id)).size, 2);
@@ -603,16 +621,14 @@ test('PostgreSQL authentication and product authorization', { skip }, async (t) 
       const users = await pool.query('SELECT id, email, phone FROM arviva_users WHERE email = $1 OR phone = $2', [emailLogin.email, f.phone]);
       assert.equal(users.rows.length, 2);
       assert.ok(users.rows.some(({ email, phone }) => email === null && phone === f.phone));
-      const entries = await Promise.allSettled(Array.from({ length: 6 }, () => f.service.enterProduct(phoneLogin.token, 'module-01')));
-      assert.equal(entries.filter(({ status }) => status === 'fulfilled').length, 6);
-      assert.equal(entries.filter((entry) => entry.status === 'rejected').length, 0);
+      await f.service.startResearchTrial(phoneLogin.token);
       assert.equal((await f.service.getSession(emailLogin.token)).products['module-01'].trialUsed, false);
       f.advance(60_000);
       const renewed = await f.phoneLogin();
-      assert.equal((await f.service.getSession(renewed.token)).products['module-01'].trialUsed, false);
-      assert.deepEqual(await f.service.enterProduct(renewed.token, 'module-01'), { url: 'https://research.arvivatherap.com' });
+      assert.equal((await f.service.getSession(renewed.token)).products['module-01'].trialUsed, true);
       await pool.query('UPDATE arviva_product_entitlements SET paid = true WHERE user_id = (SELECT id FROM arviva_users WHERE phone = $1) AND product_id = $2', [f.phone, 'module-02']);
-      assert.equal(await f.service.canViewProduct(renewed.token, 'module-02'), true);
+      assert.equal((await f.service.getSession(renewed.token)).products['module-02'].paid, true);
+      assert.equal((await f.service.getSession(emailLogin.token)).products['module-02'].paid, false);
       await f.service.logout(renewed.token);
       assert.deepEqual(await f.service.getSession(renewed.token), { authenticated: false, email: null, phone: null, profileComplete: null, products: { 'module-01': { trialUsed: false, paid: false }, 'module-02': { trialUsed: false, paid: false } } });
       f.advance(7 * 24 * 60 * 60_000);

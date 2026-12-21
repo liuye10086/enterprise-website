@@ -3,15 +3,19 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import nodemailer from 'nodemailer';
 
-export function createMailer(config) {
-  const development=config.mailMode==='development';
-  const ready=development||config.mailMode==='smtp';
-  const transport=config.mailMode==='smtp'?nodemailer.createTransport({
+export function createSmtpTransport(config) {
+  return nodemailer.createTransport({
     host:config.smtp.host,port:config.smtp.port,secure:config.smtp.secure,
     requireTLS:!config.smtp.secure,auth:config.smtp.auth,
     connectionTimeout:10000,greetingTimeout:10000,socketTimeout:15000,
     tls:{rejectUnauthorized:true},
-  }):null;
+  });
+}
+
+export function createMailer(config) {
+  const development=config.mailMode==='development';
+  const ready=development||config.mailMode==='smtp';
+  const transport=config.mailMode==='smtp'?createSmtpTransport(config):null;
   return {ready,development,async sendCode({email,code,expiresMinutes}) {
     if (!ready) throw Object.assign(new Error('Email delivery is not configured yet.'),{status:503,code:'mail_unavailable'});
     if (development) {

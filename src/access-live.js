@@ -1,8 +1,6 @@
-import { PRODUCTS, getProductProductionUrl, getProductDestination } from './access-state.js';
+import { PRODUCTS } from './access-state.js';
 import { updateAccountTrigger } from './account-trigger.js';
 import { initializeAccountMenu } from './account-menu.js';
-
-const productById = new Map(PRODUCTS.map(product => [product.id, product]));
 
 export function readLiveSession(raw) {
   const phone = raw?.phone === undefined ? null : raw.phone;
@@ -94,25 +92,6 @@ export async function requestAccessApi(path, { method = 'GET', body, fetcher = f
   }
 }
 
-export function validateProductUrl(value, baseUrl, productId) {
-  // Accept only the fixed destination; API data never becomes an arbitrary URL.
-  const expected = getProductProductionUrl(productId);
-  if (value !== expected && value !== `${expected}/`) {
-    throw new Error('The server returned an invalid product destination. Please try again.');
-  }
-  return getProductDestination(productId, baseUrl);
-}
-
-export async function openLiveProduct({ productId, baseUrl, navigate = url => window.location.assign(url),
-  request = requestAccessApi, isCurrent = () => true }) {
-  if (!productById.has(productId)) throw new Error('Unknown product.');
-  if (!isCurrent()) return false;
-  const result = await request(`/api/products/${productId}/enter`, { method: 'POST', body: {} });
-  if (!isCurrent()) return false;
-  navigate(validateProductUrl(result?.url, baseUrl, productId));
-  return true;
-}
-
 export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
   const loginDialog = document.querySelector('[data-login-dialog]');
   const form = loginDialog?.querySelector('[data-login-form]');
@@ -123,8 +102,6 @@ export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
   if (!loginDialog || !form || !email || !phone || !code || !sendCode) return;
   const accountMenu = initializeAccountMenu();
 
-  const ignoredCloseEvents = new Map();
-  const entryErrors = new Map();
   const loginFlow = createLoginFlow();
   let session = null;
   let sessionError = '';
@@ -132,10 +109,9 @@ export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
   let refreshing = false;
   let busy = null;
   let flowSequence = 0;
-  let currentDialog = null;
+  let ignoredCloseEvents = 0;
   let returnTarget = null;
   let restoreFocusTarget = null;
-  let pendingProduct = null;
   let resendTimer = null;
 
   const signedIn = () => session?.authenticated === true;
@@ -166,11 +142,11 @@ export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
     code.disabled = Boolean(busy);
     form.querySelector('[type="submit"]').disabled = waiting || !channelReady() || signedIn();
     form.setAttribute('aria-busy', String(Boolean(busy)));
-    document.querySelectorAll('[data-login-open], [data-product-open]').forEach(button => { button.disabled = waiting; });
+    document.querySelectorAll('[data-login-open]').forEach(button => { button.disabled = waiting; });
     loginDialog.querySelectorAll('[data-live-logout]').forEach(button => { button.disabled = waiting || !signedIn(); });
     accountMenu?.setBusy(waiting, busy === 'logout');
-    if (currentDialog && !waiting && document.activeElement?.closest('[hidden]')) focusDialog(currentDialog);
-    if (restoreFocusTarget && !currentDialog && !busy && !refreshing) {
+    if (loginDialog.open && !waiting && document.activeElement?.closest('[hidden]')) focusLogin();
+    if (restoreFocusTarget && !loginDialog.open && !waiting) {
       if (restoreFocusTarget.isConnected && !restoreFocusTarget.disabled) restoreFocusTarget.focus();
       restoreFocusTarget = null;
     }
@@ -189,7 +165,7 @@ export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
     });
     setText('#login-title', signedIn() ? 'Your account' : 'Welcome back', loginDialog);
     setText('#login-description', signedIn()
-      ? 'You are signed in. Open either platform to continue.'
+      ? 'You are signed in.'
       : `Log in with your ${sms ? 'mobile number' : 'email'}. Your first sign-in creates an account automatically. No password needed.`, loginDialog);
     setText('[data-login-email]', signedIn() ? `Signed in as ${liveAccountLabel(session)}` : '', loginDialog);
     setText('[data-login-identity-note]', sms
@@ -213,18 +189,9 @@ export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
   }
 
   function refreshPage() {
-    setHidden('[data-demo-panel], [data-demo-notice], [data-storage-note]', true);
+    setHidden('[data-demo-notice], [data-storage-note]', true);
     updateAccountTrigger(document, signedIn() ? liveAccountLabel(session) : '');
     accountMenu?.setAuthenticated(signedIn());
-    const access = signedIn() ? 'ready' : session ? 'signed-out' : 'unavailable';
-    const label = signedIn() ? 'Signed in' : session ? 'Sign in required' : sessionError ? 'Access unavailable' : 'Checking access…';
-    for (const { id } of PRODUCTS) {
-      setText(`[data-product-status="${id}"]`, label);
-      document.querySelectorAll(`[data-product-status="${id}"]`).forEach(element => { element.dataset.state = access; });
-      setText(`[data-product-cta="${id}"]`, signedIn() ? 'Open product' : 'Log in to continue');
-      setText(`[data-product-error="${id}"]`, entryErrors.get(id) || '');
-      setHidden(`[data-product-error="${id}"]`, !entryErrors.has(id));
-    }
     renderLogin();
     updateControls();
     profile.onSession?.(session, { loading: !session && !sessionError });
@@ -268,63 +235,45 @@ export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
     updateControls();
   }
 
-  function closeDialog(dialog) {
-    if (!dialog?.open) return;
-    ignoredCloseEvents.set(dialog, (ignoredCloseEvents.get(dialog) || 0) + 1);
-    dialog.close();
-  }
-
-  function focusDialog(dialog) {
-    const target = dialog === loginDialog
-      ? signedIn() ? dialog.querySelector('[data-live-logout]:not(:disabled)') : targetInput().disabled ? null : targetInput()
-      : dialog.querySelector('section:not([hidden]) button:not([hidden]):not(:disabled), section:not([hidden]) a:not([hidden])');
-    (target || dialog.querySelector('.login-close') || dialog).focus();
-  }
-
-  function showDialog(dialog) {
-    onOpen();
-    accountMenu?.close();
-    if (currentDialog && currentDialog !== dialog) closeDialog(currentDialog);
-    currentDialog = dialog;
-    if (!dialog.open) dialog.showModal();
-    focusDialog(dialog);
+  function focusLogin() {
+    const target = signedIn() ? loginDialog.querySelector('[data-live-logout]:not(:disabled)') : targetInput();
+    (target && !target.disabled ? target : loginDialog.querySelector('.login-close') || loginDialog).focus();
   }
 
   function dismissFlow() {
     ++flowSequence;
     accountMenu?.close();
     const trigger = returnTarget;
-    const dialog = currentDialog;
-    currentDialog = null;
-    pendingProduct = null;
     returnTarget = null;
-    closeDialog(dialog);
+    if (loginDialog.open) {
+      ++ignoredCloseEvents;
+      loginDialog.close();
+    }
     restoreFocusTarget = trigger;
     resetLogin();
   }
 
   function finishSignIn() {
     dismissFlow();
-    announce('Signed in successfully. Choose a platform to continue.');
+    announce('Signed in successfully.');
     profile.onSignIn?.(session);
   }
 
-  function wireDialog(dialog, closeSelector) {
-    if (!dialog) return;
+  function wireLoginDialog(dialog) {
     let pointerStart = null;
     let pointerStartedOutside = false;
     const isOutside = event => {
       const bounds = dialog.getBoundingClientRect();
       return event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom;
     };
-    dialog.querySelector(closeSelector)?.addEventListener('click', dismissFlow);
+    dialog.querySelector('[data-login-close]')?.addEventListener('click', dismissFlow);
     dialog.addEventListener('cancel', event => { event.preventDefault(); dismissFlow(); });
     dialog.addEventListener('close', () => {
       pointerStart = null;
       pointerStartedOutside = false;
-      const ignored = ignoredCloseEvents.get(dialog) || 0;
-      if (ignored) { ignoredCloseEvents.set(dialog, ignored - 1); return; }
-      if (currentDialog === dialog && !dialog.open) dismissFlow();
+      // Ignore the queued close event when dismissFlow already reset the dialog.
+      if (ignoredCloseEvents) { --ignoredCloseEvents; return; }
+      if (!dialog.open) dismissFlow();
     });
     dialog.addEventListener('keydown', event => {
       if (event.key !== 'Tab' || !dialog.open) return;
@@ -356,7 +305,7 @@ export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
     });
   }
 
-  wireDialog(loginDialog, '[data-login-close]');
+  wireLoginDialog(loginDialog);
   document.querySelectorAll('[data-login-open]').forEach(trigger => trigger.addEventListener('click', () => {
     if (busy) return;
     announce('');
@@ -367,27 +316,13 @@ export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
       return;
     }
     ++flowSequence;
-    pendingProduct = null;
     returnTarget = trigger;
     resetLogin();
-    renderLogin();
-    showDialog(loginDialog);
+    onOpen();
+    accountMenu?.close();
+    if (!loginDialog.open) loginDialog.showModal();
+    focusLogin();
     void refreshSession();
-  }));
-  document.querySelectorAll('[data-product-open]').forEach(trigger => trigger.addEventListener('click', async () => {
-    if (busy || refreshing || !productById.has(trigger.dataset.productOpen)) return;
-    announce('');
-    ++flowSequence;
-    pendingProduct = trigger.dataset.productOpen;
-    entryErrors.delete(pendingProduct);
-    returnTarget = trigger;
-    if (signedIn()) { await enterProduct(); return; }
-    resetLogin();
-    renderLogin();
-    showDialog(loginDialog);
-    await refreshSession();
-    // Another tab may have signed in. Stay here and require a fresh module click.
-    if (pendingProduct && signedIn() && currentDialog === loginDialog) finishSignIn();
   }));
 
   form.querySelectorAll('[data-login-channel]').forEach(button => button.addEventListener('click', () => {
@@ -490,38 +425,6 @@ export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
       await refreshSession();
     }
   }));
-
-  async function enterProduct() {
-    const id = pendingProduct;
-    if (!id || !signedIn() || !beginOperation('enter')) return;
-    const sequence = flowSequence;
-    announce('Opening your product…');
-    try {
-      const opened = await openLiveProduct({
-        productId: id, baseUrl: window.location.href, isCurrent: () => isCurrent(sequence),
-      });
-      if (opened && isCurrent(sequence)) {
-        announce('');
-        dismissFlow();
-      }
-    } catch (error) {
-      if (!isCurrent(sequence)) return;
-      if (error.status === 401) {
-        announce('');
-        session = { ...session, authenticated: false, email: null, phone: null, profileComplete: null };
-        resetLogin();
-        showDialog(loginDialog);
-        loginMessage('Your session expired. Please sign in to continue.');
-      } else {
-        if (currentDialog === loginDialog) loginMessage(error.message);
-        entryErrors.set(id, error.message);
-        announce(error.message);
-      }
-    } finally {
-      busy = null;
-      refreshPage();
-    }
-  }
 
   const startResendTimer = () => { if (!resendTimer) resendTimer = window.setInterval(updateControls, 1000); };
   window.addEventListener('pagehide', () => {

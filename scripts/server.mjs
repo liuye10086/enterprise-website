@@ -24,8 +24,11 @@ export function createStaticServer({root, beforeRequest, beforeFile}) {
       if (!within(absoluteRoot, candidate)) return reply(403, 'Forbidden');
       const queryAt = req.url.indexOf('?');
       const search = queryAt === -1 ? '' : req.url.slice(queryAt);
-      const research = retiredResearchRedirect(path.posix.normalize(pathname), search);
-      if (research) return reply(302, 'Found', {Location: research, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'});
+      const normalized = path.posix.normalize(pathname);
+      // The live app handles this route before static serving. Preview stays local.
+      const product = /^\/prediction-platform(?:\/index\.html|\/)?$/i.test(normalized)
+        ? '/prediction-demo.html' : retiredResearchRedirect(normalized, search);
+      if (product) return reply(302, 'Found', {Location: product, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'});
       const redirect = publicRedirect(pathname);
       if (redirect) {
         const query = queryAt === -1 ? '' : req.url.slice(queryAt);

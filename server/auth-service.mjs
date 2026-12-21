@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import { PRODUCTS, getProductProductionUrl } from '../src/access-state.js';
+import { PRODUCTS } from '../src/access-state.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -18,7 +18,7 @@ function authError(status, code, message) {
   return Object.assign(new Error(message), { status, code });
 }
 
-function normalizeEmail(value) {
+export function normalizeEmail(value) {
   if (typeof value !== 'string') throw authError(400, 'INVALID_EMAIL', 'Enter a valid email address.');
   const email = value.trim().toLowerCase();
   const parts = email.split('@');
@@ -325,34 +325,6 @@ export function createAuthService({ pool, secret, sendCode, sendSmsCode, smsDail
     return { ok: true };
   }
 
-  async function enterProduct(token, productId) {
-    const product = PRODUCTS.find(({ id }) => id === productId);
-    if (!product) throw authError(404, 'PRODUCT_NOT_FOUND', 'This product does not exist.');
-    const digest = sessionDigest(token);
-    if (!digest) throw authError(401, 'AUTH_REQUIRED', 'Sign in to access this product.');
-    return transaction(async (client) => {
-      const session = (await client.query(`
-        SELECT user_id, expires_at FROM arviva_sessions
-        WHERE token_digest = $1 AND revoked_at IS NULL FOR UPDATE
-      `, [digest])).rows[0];
-      if (!session) return authError(401, 'AUTH_REQUIRED', 'Sign in to access this product.');
-      // Expiration is checked after the lock. Historical eligibility records
-      // are never consumed, created or changed by product entry.
-      if (new Date(session.expires_at).getTime() <= timestamp().getTime()) return authError(401, 'AUTH_REQUIRED', 'Sign in to access this product.');
-      return { url: getProductProductionUrl(productId) };
-    });
-  }
-
-  async function canViewProduct(token, productId) {
-    const digest = sessionDigest(token);
-    if (!digest || !PRODUCT_IDS.includes(productId)) return false;
-    const result = await pool.query(`
-      SELECT 1 FROM arviva_sessions s
-      WHERE s.token_digest = $1 AND s.revoked_at IS NULL AND s.expires_at > $2
-    `, [digest, timestamp()]);
-    return result.rowCount > 0;
-  }
-
   function researchAccessView(row, at) {
     const serverNow = at.toISOString();
     if (!row || new Date(row.expires_at).getTime() <= at.getTime()) {
@@ -383,8 +355,8 @@ export function createAuthService({ pool, secret, sendCode, sendSmsCode, smsDail
     const digest = sessionDigest(token);
     if (!digest) throw authError(401, 'AUTH_REQUIRED', 'Sign in to access this product.');
     return transaction(async client => {
-      // Lock the session first, as logout and the existing entry flow do. The
-      // shared entitlement lock makes claims from different sessions atomic.
+      // Lock the session first, then serialize trial claims across sessions
+      // on the shared entitlement.
       const session = (await client.query(`
         SELECT user_id, expires_at FROM arviva_sessions
         WHERE token_digest = $1 AND revoked_at IS NULL FOR UPDATE
@@ -415,5 +387,5 @@ export function createAuthService({ pool, secret, sendCode, sendSmsCode, smsDail
     });
   }
 
-  return { requestCode, verifyCode, requestPhoneCode, verifyPhoneCode, getSession, getProfile, saveProfile, logout, enterProduct, canViewProduct, getResearchAccess, startResearchTrial };
+  return { requestCode, verifyCode, requestPhoneCode, verifyPhoneCode, getSession, getProfile, saveProfile, logout, getResearchAccess, startResearchTrial };
 }

@@ -5,7 +5,14 @@ import { initializeLanguage } from './i18n.js';
 import { initializeModuleHighlight } from './module-highlight.js';
 import { initializeCheckout } from './checkout.js';
 import { initializeProfile } from './profile.js';
+import { getProductDestination } from './access-state.js';
 export { initializeModuleHighlight } from './module-highlight.js';
+
+export function initializeProductLinks(root = document, baseUrl = window.location.href) {
+  for (const link of root.querySelectorAll('[data-product-link]')) {
+    link.href = getProductDestination(link.dataset.productLink, baseUrl);
+  }
+}
 
 export function createEmailDraft(values) {
   const fields = Object.fromEntries(['name','email','subject','message'].map(key=>[key,String(values[key] ?? '').trim()]));
@@ -86,6 +93,7 @@ export function initializeCarousel(root = document, browser = root.defaultView) 
 }
 
 function initialize() {
+  initializeProductLinks();
   initializeLanguage();
   const setMenu = initializeNavigation();
   document.querySelector('[data-language-toggle]')?.addEventListener('click',()=>setMenu(false));

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as live from '../src/access-live.js';
+import { getProductDestination } from '../src/access-state.js';
 
 const serverSession = () => ({
   authenticated: true,
@@ -149,64 +150,14 @@ test('SMS API failures read the retryAfter response field', async () => {
   }), error => error.status === 429 && error.retryAfterSeconds === 35);
 });
 
-test('product destinations allow only the exact research origin and use a loopback-only demo', () => {
-  assert.equal(typeof live.validateProductUrl, 'function');
-  const base = 'http://localhost:3000/kyfw';
-  assert.equal(live.validateProductUrl('https://research.arvivatherap.com', base, 'module-01'), 'https://research.arvivatherap.com/');
-  for (const local of ['http://127.0.0.1:3000', 'http://[::1]:3000']) {
-    assert.equal(live.validateProductUrl('https://thesis.arvivatherap.com', local, 'module-02'), `${local}/prediction-demo.html`);
+test('public destinations are fixed independently of the page origin and login state', () => {
+  for (const local of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000']) {
+    assert.equal(getProductDestination('module-01', local), 'https://research.arvivatherap.com/');
+    assert.equal(getProductDestination('module-02', local), local + '/prediction-demo.html');
   }
-  assert.equal(live.validateProductUrl('https://thesis.arvivatherap.com', 'https://arvivatherap.com/intelligent', 'module-02'), 'https://thesis.arvivatherap.com/');
-  assert.throws(() => live.validateProductUrl('https://thesis.arvivatherap.com', base, 'module-01'));
-  assert.throws(() => live.validateProductUrl('https://research.arvivatherap.com', base, 'module-02'));
-  for (const unsafe of ['https://example.com/research-platform', '//research.arvivatherap.com', 'http://research.arvivatherap.com', 'https://research.arvivatherap.com.evil.com', 'https://research.arvivatherap.com/?token=secret', 'https://research.arvivatherap.com/#secret', 'https://person@research.arvivatherap.com', 'https://research.arvivatherap.com/path', 'javascript:alert(1)', '/prediction-platform', '/api/session']) {
-    assert.throws(() => live.validateProductUrl(unsafe, base, 'module-01'));
-  }
-});
-
-test('product navigation waits for server authentication and uses the same tab', async () => {
-  assert.equal(typeof live.openLiveProduct, 'function');
-  const events = [];
-  let finishRequest;
-  const entering = live.openLiveProduct({
-    productId: 'module-01', baseUrl: 'http://localhost:3000/kyfw',
-    navigate: url => events.push(['navigate', url]),
-    request: (path, options) => {
-      events.push([path, options]);
-      return new Promise(resolve => { finishRequest = resolve; });
-    },
-  });
-  assert.equal(events.length, 1);
-  assert.equal(events[0][0], '/api/products/module-01/enter');
-  assert.equal(events[0][1].method, 'POST');
-  finishRequest({ url: 'https://research.arvivatherap.com' });
-  assert.equal(await entering, true);
-  assert.deepEqual(events[1], ['navigate', 'https://research.arvivatherap.com/']);
-});
-
-test('a late response after cancellation never navigates', async () => {
-  assert.equal(typeof live.openLiveProduct, 'function');
-  const destinations = [];
-  let active = true;
-  let finishRequest;
-  const entering = live.openLiveProduct({
-    productId: 'module-01', baseUrl: 'http://localhost:3000/kyfw',
-    navigate: url => destinations.push(url), isCurrent: () => active,
-    request: () => new Promise(resolve => { finishRequest = resolve; }),
-  });
-  active = false;
-  finishRequest({ url: 'https://research.arvivatherap.com' });
-  assert.equal(await entering, false);
-  assert.deepEqual(destinations, []);
-});
-
-test('expired sessions, network errors and unsafe destinations never navigate', async () => {
-  assert.equal(typeof live.openLiveProduct, 'function');
-  for (const request of [async () => { throw Object.assign(new Error('Sign in required.'), { status: 401 }); }, async () => { throw new TypeError('Network error'); }, async () => ({ url: 'https://example.com/' })]) {
-    const destinations = [];
-    await assert.rejects(live.openLiveProduct({
-      productId: 'module-01', baseUrl: 'http://localhost:3000/kyfw', navigate: url => destinations.push(url), request,
-    }));
-    assert.deepEqual(destinations, []);
+  for (const base of ['https://arvivatherap.com/intelligent', 'https://localhost.example.org/?url=https://example.com/']) {
+    assert.equal(getProductDestination('module-01', base), 'https://research.arvivatherap.com/');
+    assert.equal(getProductDestination('module-02', base), 'https://thesis.arvivatherap.com/');
+    assert.throws(() => getProductDestination('module-03', base), /unknown product/i);
   }
 });

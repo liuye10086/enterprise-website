@@ -1,5 +1,9 @@
 # PostgreSQL 登录部署
 
+## 产品访问规则（本地版本，2026-12-21）
+
+官网的两个产品入口公开，PaperAssist 自行管理登录，Prediction 使用独立预览页。官网不会向产品站传递会话令牌。邮箱与手机登录、个人资料和旧地址跳转依赖 Node.js 应用，账号数据保存在 PostgreSQL。`npm start` 默认监听本机 `127.0.0.1:4174`，`npm run dev` 的 `4173` 是本机静态演示。**官网发布需同时更新服务端和构建产物。** 下方历史发布记录保留当时的访问规则。
+
 ## 官网发布基线（2026-11-30）
 
 官网服务器的 `/srv/arviva` 使用 `main`，上游为 `origin/main`。统一基线时运行的应用版本为 `afd82a4`。以 `arviva` 用户运行 `git -C /srv/arviva status -sb` 和 `git -C /srv/arviva rev-parse HEAD` 可查看分支和提交。核对线上应用时，同时查看发布记录和公网响应。仅同步文档时，运行中的应用和构建产物可继续使用。
@@ -37,8 +41,6 @@
 阿里云新增的 `research` 和 `thesis` 两条 A 记录均指向 `47.82.97.195`（默认线路、TTL 600 秒、启用），两个产品站已通过 HTTPS 上线。独立 Nginx 配置为 `/etc/nginx/sites-available/arviva-products`，由 `sites-enabled/arviva-products` 链接启用；公开目录只包含 `/var/www/arviva-products/index.html`，当时来自 `src/research-demo.html`，按 hostname 区分产品。产品 HTTPS 只开放 `/` 和 `/index.html`，其他路径返回 404；HTTP 保留 ACME 验证路径，其余请求跳转 HTTPS。原有 Nginx 文件和链接快照、私密配置校验和保持不变。
 
 2026-10-20 已获用户本地验收的幻灯片改版：部署产品站应先构建，并使用 **`dist/research-demo.html`**，其中已嵌入图片；不要直接复制含素材路径的源 HTML。详见 [素材来源与构建说明](research-tour-media.md)。
-
-产品站当前为公开静态 demo，没有跨域单点登录，也不接收官网会话令牌；未来产品服务需另行接入身份校验。真实官网登录依赖 Node.js、PostgreSQL 与同源后端。`npm start` 默认监听本机 `127.0.0.1:4174`；`npm run dev` 的 `4173` 是本机静态演示，不用于正式登录。**官网不能仅上传 `dist/`，旧产品入口仍必须经过 Node 登录校验。** 下方历史发布记录中的试用资格和旧产品页说明反映当时版本，不作为当前访问规则。
 
 ## 历史部署快照（2026-10-16）
 
@@ -236,11 +238,14 @@ server {
 }
 ```
 
-执行 `sudo nginx -t`，通过后执行 `sudo systemctl reload nginx`，随后等待各域名严格 TLS 与内容检查通过；reload 返回不代表新 worker 已就绪。`arvivatherap.com` 不应增加指向 `dist/` 的 `root`、`alias` 或 `try_files`，旧 `/research-platform`、`/prediction-platform` 及其尾斜线、`index.html` 形式仍交给 Node 鉴权。两个产品子域名使用前述独立静态目录，不暴露仓库或 `dist/`。公网只需开放 HTTPS/HTTP 和受控的管理入口，4174 与 5432 留在本机。
+执行 `sudo nginx -t`，通过后执行 `sudo systemctl reload nginx`，随后等待各域名严格 TLS 与内容检查通过；reload 返回不代表新 worker 已就绪。`arvivatherap.com` 不应增加指向 `dist/` 的 `root`、`alias` 或 `try_files`，旧 `/research-platform`、`/prediction-platform` 及其尾斜线、`index.html` 形式仍交给 Node 跳转。避免将仓库或整个 `dist/` 直接暴露给产品子域名。公网只需开放 HTTPS/HTTP 和受控的管理入口，4174 与 5432 留在本机。
 
 ## 6. 上线验证与限制
 
-需要实测登录时，验证随机验证码收信、首次注册和退出后会话撤销，并确认登录成功后关闭弹窗、留在当前页面显示提示，再次点击模块才进入正确子域名。当前产品入口不检查付费、不扣试用。未登录访问旧 `/research-platform`、`/prediction-platform` 及其尾斜线、`index.html` 共 6 个地址应返回 302 至 `/intelligent`；两个 `/api/products/module-0[12]/enter` 的匿名 POST 应返回 401。公开产品子域名仅展示静态 demo，不代表产品服务已建立登录会话。
+- 在未登录、已登录和会话过期状态分别检查 `/intelligent`。Research 和 Prediction 一次点击即可进入各自站点，不弹出登录窗口，不消耗试用。即使官网会话查询失败，链接也可使用。
+- 旧地址 `/research-platform`、`/prediction-platform` 及其尾斜线、`index.html` 形式应分别返回 302，目标为 `https://research.arvivatherap.com/` 和 `https://thesis.arvivatherap.com/`。不得透传可控跳转目标。
+- 同源 JSON POST 请求 `/api/products/module-01/enter` 和 `/api/products/module-02/enter` 无需 Cookie，应返回 200 和对应产品地址。检查跨站请求仍被拒绝，未登录访问 `/api/profile` 仍返回 401。
+- 实测账号时验证验证码收信、首次注册、登录后停留当前页、个人资料权限和退出后的会话撤销。
 
 自动认证测试必须使用专用测试库。当前服务器单独保存 `.env.test`，运行全量测试时显式加载它，避免测试被跳过：
 
@@ -248,9 +253,9 @@ server {
 sudo -u arviva bash -c 'cd /srv/arviva && npm run build && node --env-file=.env --env-file=.env.test --test tests/*.test.mjs'
 ```
 
-本机的 `TEST_DATABASE_URL` 在 `.env` 中，仍直接使用 `npm test`。SMTP 配置存在不代表收信已验证；后续更换邮箱服务或新服务器时仍应实际登录验收。
+本机的 `TEST_DATABASE_URL` 在 `.env` 中。运行 `npm test` 前核对终端继承的同名变量，确保最终连接本地 `arviva_website_test` 专用库。SMTP 配置存在不代表收信已验证；后续更换邮箱服务或新服务器时仍应实际登录验收。
 
-当前没有在线支付、公开开通权限接口或完整产品功能。邮箱与短信登录、两个产品的占位页面属于发布范围。
+本次仅涉及官网公开入口和旧链接兼容。Prediction 的套餐与支付界面仍为预览，PaperAssist 的权限由其独立服务管理。
 
 ## 7. 日常更新与备份
 

@@ -51,6 +51,7 @@ function fixture(t, { session = signedOut(), request, accountMenu = false } = {}
   }
   const doc = element('document'); doc.visibilityState = 'visible';
   const login = element('dialog', { 'data-login-dialog': '' }, doc);
+  const description = element('p', { id: 'login-description' }, login);
   const close = element('button', { 'data-login-close': '', class: 'login-close' }, login);
   const form = element('form', { 'data-login-form': '' }, login);
   const email = element('input', { name: 'email' }, form);
@@ -61,13 +62,17 @@ function fixture(t, { session = signedOut(), request, accountMenu = false } = {}
   element('button', { type: 'submit' }, form);
   const status = element('p', { 'data-login-status': '' }, login);
   element('button', { 'data-live-logout': '', 'data-demo-logout': '' }, login);
-  const access = element('dialog', { 'data-access-dialog': '' }, doc);
-  element('button', { 'data-access-close': '', class: 'login-close' }, access);
   const announcement = element('p', { 'data-access-announcement': '', role: 'status', 'aria-live': 'polite' }, doc);
   announcement.hidden = true;
-  const productStatuses = ['module-01', 'module-02'].map(id => element('p', { 'data-product-status': id }, doc));
-  const productErrors = ['module-01', 'module-02'].map(id => element('p', { 'data-product-error': id }, doc));
-  const triggers = ['module-01', 'module-02'].map(id => element('button', { 'data-product-open': id }, doc));
+  // Keep legacy attributes on the links so accidental account handlers or label updates are observable.
+  const products = ['module-01', 'module-02'].map(id => {
+    const href = id === 'module-01' ? 'https://research.arvivatherap.com/' : 'http://localhost:3000/prediction-demo.html';
+    const link = element('a', { href, class: 'module-open', 'data-product-link': id, 'data-product-open': id }, doc);
+    const label = element('span', { 'data-product-cta': id }, link);
+    label.textContent = 'Open product';
+    const status = element('span', { 'data-product-status': id }, doc);
+    return { href, link, label, status };
+  });
   const accountRoot = accountMenu ? element('div', { 'data-account-menu-root': '' }, doc) : doc;
   const account = element('button', { 'data-login-open': '', ...(accountMenu ? {'data-account-trigger': ''} : {}) }, accountRoot);
   let menu, menuLogout, menuProfile, menuStatus;
@@ -85,141 +90,93 @@ function fixture(t, { session = signedOut(), request, accountMenu = false } = {}
   const original = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch };
   Object.assign(globalThis, { document: doc, window: browser, fetch: async (url, options) => {
     calls.push([url, options]);
-    const result = request ? await request(url, options) : url.endsWith('/verify') ? (session = signedIn()) : url.endsWith('/enter') ? { url: url.includes('module-02') ? 'https://thesis.arvivatherap.com' : 'https://research.arvivatherap.com' } : session;
+    const result = request ? await request(url, options) : url.endsWith('/verify') ? (session = signedIn()) : session;
     return new Response(JSON.stringify(result?.errorBody ?? result), { status: result?.errorStatus ?? 200 });
   } });
   t.after(() => Object.assign(globalThis, original));
-  return { root: doc, announcement, login, close, form, email, phone, code, send, channels, status, access, triggers, account, menu, menuLogout, menuProfile, menuStatus, productStatuses, productErrors, values, destinations, calls, browser };
+  return { root: doc, announcement, login, description, close, form, email, phone, code, send, channels, status, products, account, menu, menuLogout, menuProfile, menuStatus, values, destinations, calls, browser };
 }
 
-test('live email login stays on the current page with a visible success notice until another product click', async t => {
-  const ui = fixture(t); initializeLiveAccess(); await tick();
-  await ui.triggers[0].dispatch('click'); await tick();
-  assert.equal(ui.login.open, true); assert.equal(ui.access.open, false);
-  ui.email.value = 'person@qq.com'; ui.code.value = '123456';
-  await ui.form.dispatch('submit'); await tick();
-  assert.deepEqual(ui.destinations, []);
-  assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 0);
-  assert.equal(ui.login.open, false);
-  assert.equal(ui.announcement.hidden, false);
-  assert.equal(ui.announcement.textContent, 'Signed in successfully. Choose a platform to continue.');
-  await ui.browser.dispatch('focus'); await tick();
-  assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 0);
-  await ui.triggers[0].dispatch('click');
-  assert.deepEqual(ui.destinations, ['https://research.arvivatherap.com/']);
-  assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 1);
-});
+async function assertPublicLinks(ui) {
+  const before = ui.calls.length;
+  for (const { link, href, label, status } of ui.products) {
+    assert.equal(link.disabled, false);
+    assert.equal(link.getAttribute('href'), href);
+    assert.equal(label.textContent, 'Open product');
+    assert.equal(status.textContent, '');
+    assert.equal(status.dataset.state, undefined);
+    await link.dispatch('click', { preventDefault: () => assert.fail('Native product navigation was cancelled') });
+    assert.equal(ui.login.open, false);
+  }
+  assert.equal(ui.calls.length, before, 'product clicks must not request a session or an entry URL');
+  assert.deepEqual(ui.destinations, [], 'only the browser follows the native link');
+}
 
-test('live SMS login stays on the current page and a later click opens the selected product', async t => {
-  const ui = fixture(t); initializeLiveAccess(); await tick();
-  await ui.triggers[1].dispatch('click'); await tick();
-  await ui.channels[1].dispatch('click'); ui.phone.value = '13800138000'; ui.code.value = '123456';
-  await ui.form.dispatch('submit'); await tick();
-  assert.deepEqual(ui.destinations, []);
-  assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 0);
-  assert.equal(ui.login.open, false);
-  assert.equal(ui.announcement.hidden, false);
-  assert.equal(ui.announcement.textContent, 'Signed in successfully. Choose a platform to continue.');
-  await ui.triggers[1].dispatch('click');
-  assert.deepEqual(ui.destinations, ['http://localhost:3000/prediction-demo.html']);
-  assert.ok(ui.calls.some(([url]) => url === '/api/auth/sms/verify'));
-  assert.ok(ui.calls.some(([url]) => url === '/api/products/module-02/enter'));
-});
-
-test('signed-in users with used unpaid trials enter directly and repeated clicks submit once', async t => {
+test('loading account state leaves both product links active', async t => {
   let finish;
-  const ui = fixture(t, { request: url => url.endsWith('/enter') ? new Promise(resolve => { finish = resolve; }) : signedIn() });
-  initializeLiveAccess(); await tick();
-  const entering = ui.triggers[0].dispatch('click'); await ui.triggers[0].dispatch('click'); await tick();
-  assert.equal(ui.login.open, false); assert.equal(ui.access.open, false);
-  assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 1);
-  finish({ url: 'https://research.arvivatherap.com' }); await entering; await tick();
-  assert.equal(ui.destinations.length, 1);
-  assert.equal(ui.announcement.textContent, '');
-  assert.equal(ui.announcement.hidden, true);
-  await ui.browser.dispatch('pagehide');
-  await ui.browser.dispatch('pageshow', { persisted: true }); await tick();
-  assert.equal(ui.announcement.textContent, '');
-  assert.equal(ui.announcement.hidden, true);
+  const ui = fixture(t, { request: () => new Promise(resolve => { finish = resolve; }) });
+  initializeLiveAccess();
+  try {
+    assert.equal(ui.account.disabled, true);
+    await assertPublicLinks(ui);
+  } finally {
+    finish(signedOut());
+    await tick();
+  }
+  assert.equal(ui.account.disabled, false);
+  await assertPublicLinks(ui);
 });
 
-test('expired session login stays on the current page and entry requires a second module click', async t => {
-  let authenticated = true;
-  let expired = true;
-  const ui = fixture(t, { request: (url, options) => {
-    if (url === '/api/auth/request-code') {
-      assert.deepEqual(JSON.parse(options.body), { email: 'person@qq.com' });
-      return { message: 'Code sent.', retryAfterSeconds: 60 };
-    }
-    if (url === '/api/auth/verify') {
-      assert.deepEqual(JSON.parse(options.body), { email: 'person@qq.com', code: '123456' });
-      authenticated = true; expired = false;
-      return signedIn();
-    }
-    if (!url.endsWith('/enter')) return authenticated ? signedIn() : signedOut();
-    if (expired) {
-      authenticated = false;
-      return { errorStatus: 401, errorBody: { message: 'Sign in to access this product.' } };
-    }
-    return { url: 'https://research.arvivatherap.com' };
+test('live email login uses the account trigger and leaves product navigation to the browser', async t => {
+  let current = signedOut();
+  const ui = fixture(t, { accountMenu: true, request: url => {
+    if (url === '/api/auth/request-code') return { message: 'Code sent.', retryAfterSeconds: 60 };
+    if (url === '/api/auth/verify') current = signedIn();
+    return current;
   } });
-  initializeLiveAccess(); await tick(); await ui.triggers[0].dispatch('click'); await tick();
-  assert.equal(ui.login.open, true); assert.deepEqual(ui.destinations, []);
-  assert.equal(ui.status.textContent, 'Your session expired. Please sign in to continue.');
-  assert.equal(ui.announcement.textContent, '');
-  assert.equal(ui.announcement.hidden, true);
-  ui.email.value = 'person@qq.com'; await ui.send.dispatch('click'); await tick();
+  initializeLiveAccess(); await tick();
+  await assertPublicLinks(ui);
+  await ui.account.dispatch('click'); await tick();
+  assert.equal(ui.login.open, true);
+  ui.email.value = 'Person@QQ.COM'; await ui.send.dispatch('click'); await tick();
   ui.code.value = '123456'; await ui.form.dispatch('submit'); await tick();
-  assert.deepEqual(ui.destinations, []);
-  assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 1);
+  assert.deepEqual(ui.calls.filter(([, options]) => options.method === 'POST').map(([url, options]) => [url, JSON.parse(options.body)]), [
+    ['/api/auth/request-code', { email: 'person@qq.com' }],
+    ['/api/auth/verify', { email: 'person@qq.com', code: '123456' }],
+  ]);
+  assert.equal(ui.login.open, false);
+  assert.equal(ui.description.textContent, 'You are signed in.');
+  assert.equal(ui.announcement.hidden, false);
+  assert.equal(ui.announcement.textContent, 'Signed in successfully.');
+  assert.equal(ui.root.activeElement, ui.account);
+  await assertPublicLinks(ui);
+});
+
+test('live SMS login preserves the phone identity and leaves product links available', async t => {
+  const phoneSession = { ...signedIn(), email: null, phone: '+8613800138000' };
+  let current = signedOut();
+  const ui = fixture(t, { accountMenu: true, request: url => {
+    if (url === '/api/auth/sms/request-code') return { message: 'Code sent.', retryAfter: 60 };
+    if (url === '/api/auth/sms/verify') current = phoneSession;
+    return current;
+  } });
+  const signIns = [];
+  initializeLiveAccess(undefined, { onSignIn: session => signIns.push(session) }); await tick();
+  await ui.account.dispatch('click'); await tick();
+  assert.equal(ui.login.open, true);
+  await ui.channels[1].dispatch('click');
+  ui.phone.value = '13800138000'; await ui.send.dispatch('click'); await tick();
+  ui.code.value = '123456'; await ui.form.dispatch('submit'); await tick();
+  assert.deepEqual(ui.calls.filter(([, options]) => options.method === 'POST').map(([url, options]) => [url, JSON.parse(options.body)]), [
+    ['/api/auth/sms/request-code', { phone: '+8613800138000' }],
+    ['/api/auth/sms/verify', { phone: '+8613800138000', code: '123456' }],
+  ]);
+  assert.deepEqual(signIns, [phoneSession]);
   assert.equal(ui.login.open, false);
   assert.equal(ui.announcement.hidden, false);
-  assert.equal(ui.announcement.textContent, 'Signed in successfully. Choose a platform to continue.');
-  await ui.browser.dispatch('focus'); await tick();
-  assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 1);
-  await ui.triggers[0].dispatch('click');
-  assert.deepEqual(ui.destinations, ['https://research.arvivatherap.com/']);
-  assert.equal(ui.login.open, false); assert.equal(ui.access.open, false);
-  assert.equal(ui.calls.filter(([url]) => url === '/api/products/module-01/enter').length, 2);
-  assert.equal(ui.calls.filter(([url]) => url === '/api/products/module-02/enter').length, 0);
-});
-
-test('network failure stays visible at the module and a repeated attempt can succeed', async t => {
-  let fail = true;
-  const ui = fixture(t, { request: url => {
-    if (!url.endsWith('/enter')) return signedIn();
-    if (fail) throw new TypeError('Network error');
-    return { url: 'https://research.arvivatherap.com' };
-  } });
-  initializeLiveAccess(); await tick(); await ui.triggers[0].dispatch('click');
-  assert.equal(ui.productErrors[0].textContent, 'Unable to reach the server. Please try again.');
-  assert.equal(ui.productErrors[0].hidden, false);
-  assert.equal(ui.announcement.textContent, 'Unable to reach the server. Please try again.');
-  assert.equal(ui.announcement.hidden, false);
-  assert.deepEqual(ui.destinations, []);
-  assert.equal(ui.triggers[0].disabled, false);
-  fail = false; await ui.triggers[0].dispatch('click');
-  assert.equal(ui.destinations.length, 1);
-});
-
-test('leaving the page while an explicitly clicked product entry is pending suppresses late navigation', async t => {
-  let finish;
-  const ui = fixture(t, { request: url => url.endsWith('/enter') ? new Promise(resolve => { finish = resolve; }) : signedIn() });
-  initializeLiveAccess(); await tick();
-  const entering = ui.triggers[0].dispatch('click'); await tick();
-  assert.equal(ui.announcement.textContent, 'Opening your product…');
-  assert.equal(ui.announcement.hidden, false);
-  await ui.browser.dispatch('pagehide');
-  const hiddenAfterPagehide = ui.announcement.hidden;
-  const textAfterPagehide = ui.announcement.textContent;
-  finish({ url: 'https://research.arvivatherap.com' });
-  await entering; await tick();
-  assert.equal(textAfterPagehide, '');
-  assert.equal(hiddenAfterPagehide, true);
-  await ui.browser.dispatch('pageshow', { persisted: true }); await tick();
-  assert.deepEqual(ui.destinations, []);
-  assert.equal(ui.announcement.textContent, '');
-  assert.equal(ui.announcement.hidden, true);
+  assert.equal(ui.announcement.textContent, 'Signed in successfully.');
+  assert.equal(ui.account.getAttribute('aria-label'), 'Account: 138****8000');
+  await assertPublicLinks(ui);
 });
 
 test('restoring a cached live page clears its saved transient notification', async t => {
@@ -227,10 +184,10 @@ test('restoring a cached live page clears its saved transient notification', asy
   await ui.account.dispatch('click'); await tick();
   ui.email.value = 'person@qq.com'; ui.code.value = '123456';
   await ui.form.dispatch('submit'); await tick();
-  assert.equal(ui.announcement.textContent, 'Signed in successfully. Choose a platform to continue.');
+  assert.equal(ui.announcement.textContent, 'Signed in successfully.');
   assert.equal(ui.announcement.hidden, false);
   await ui.browser.dispatch('pageshow', { persisted: false }); await tick();
-  assert.equal(ui.announcement.textContent, 'Signed in successfully. Choose a platform to continue.');
+  assert.equal(ui.announcement.textContent, 'Signed in successfully.');
   assert.equal(ui.announcement.hidden, false);
   await ui.browser.dispatch('pageshow', { persisted: true }); await tick();
   assert.equal(ui.announcement.textContent, '');
@@ -238,54 +195,58 @@ test('restoring a cached live page clears its saved transient notification', asy
   assert.deepEqual(ui.destinations, []);
 });
 
-test('cancelled login verification may update account state but never resumes the cancelled product', async t => {
-  let finish;
-  const ui = fixture(t, { request: url => url.endsWith('/verify') ? new Promise(resolve => { finish = resolve; }) : signedOut() });
-  initializeLiveAccess(); await tick(); await ui.triggers[0].dispatch('click'); await tick();
-  ui.email.value = 'person@qq.com'; ui.code.value = '123456';
-  const verifying = ui.form.dispatch('submit'); await tick();
-  await ui.close.dispatch('click'); finish(signedIn()); await verifying; await tick();
-  assert.deepEqual(ui.destinations, []);
-  assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 0);
-  assert.equal(ui.announcement.hidden, true);
-});
-
-test('static preview login stays on the current page with visible success and later clicks enter without changing trials', async t => {
-  const ui = fixture(t); initializeAccess();
-  await ui.triggers[0].dispatch('click');
-  assert.equal(ui.login.open, true); assert.equal(ui.access.open, false);
+test('preview login uses the account trigger and leaves both links and trial history intact', async t => {
+  const ui = fixture(t, { accountMenu: true });
+  const history = { version: 1, signedIn: false, products: signedIn().products };
+  ui.values.set('arviva-access-preview-v1', JSON.stringify(history));
+  initializeAccess();
+  await assertPublicLinks(ui);
+  await ui.account.dispatch('click');
+  assert.equal(ui.login.open, true);
+  assert.equal(ui.description.textContent, 'Use your email and the demo code to preview sign-in.');
   ui.email.value = 'person@qq.com'; await ui.send.dispatch('click'); ui.code.value = '123456';
   await ui.form.dispatch('submit');
-  assert.deepEqual(ui.destinations, []);
   assert.equal(ui.login.open, false);
+  assert.equal(ui.description.textContent, 'You are signed in to the local preview.');
   assert.equal(ui.announcement.hidden, false);
-  assert.equal(ui.announcement.textContent, 'Signed in successfully. Choose a platform to continue.');
-  await ui.triggers[0].dispatch('click');
-  assert.deepEqual(ui.destinations, ['https://research.arvivatherap.com/']);
-  const stored = JSON.parse(ui.values.get('arviva-access-preview-v1'));
-  assert.deepEqual(stored.products['module-01'], { trialUsed: false, paid: false });
-  await ui.triggers[1].dispatch('click');
-  assert.deepEqual(ui.destinations, ['https://research.arvivatherap.com/', 'http://localhost:3000/prediction-demo.html']);
-  assert.equal(ui.access.open, false);
+  assert.equal(ui.announcement.textContent, 'Signed in successfully.');
+  await assertPublicLinks(ui);
+  assert.deepEqual(JSON.parse(ui.values.get('arviva-access-preview-v1')), { ...history, signedIn: true });
 });
 
-test('static preview preserves old used unpaid trials and never shows purchase options', async t => {
-  const ui = fixture(t);
-  const history = { version: 1, signedIn: true, products: signedIn().products };
-  ui.values.set('arviva-access-preview-v1', JSON.stringify(history));
-  initializeAccess(); await ui.triggers[0].dispatch('click'); await ui.triggers[1].dispatch('click');
-  assert.equal(ui.login.open, false); assert.equal(ui.access.open, false);
-  assert.deepEqual(JSON.parse(ui.values.get('arviva-access-preview-v1')), history);
-  assert.deepEqual(ui.destinations, ['https://research.arvivatherap.com/', 'http://localhost:3000/prediction-demo.html']);
-});
-
-test('cancelling static login clears the selected product before account sign-in', async t => {
+test('cancelling preview login restores account focus and invalidates the demo code', async t => {
   const ui = fixture(t); initializeAccess();
-  await ui.triggers[0].dispatch('click'); await ui.close.dispatch('click'); await tick();
   await ui.account.dispatch('click'); ui.email.value = 'person@qq.com';
+  await ui.send.dispatch('click');
+  await ui.close.dispatch('click'); await tick();
+  assert.equal(ui.root.activeElement, ui.account);
+  await ui.account.dispatch('click'); ui.email.value = 'person@qq.com'; ui.code.value = '123456';
+  await ui.form.dispatch('submit');
+  assert.equal(ui.login.open, true);
+  assert.equal(ui.status.textContent, 'Select Send code for this email before signing in.');
   await ui.send.dispatch('click'); ui.code.value = '123456'; await ui.form.dispatch('submit');
+  assert.equal(ui.login.open, false);
   assert.deepEqual(ui.destinations, []);
 });
+
+for (const [mode, initialize] of [['preview', initializeAccess], ['live', initializeLiveAccess]]) {
+  test(`${mode} login handles native dialog closure and restores account focus`, async t => {
+    const ui = fixture(t, { accountMenu: true });
+    initialize(); await tick();
+    await ui.account.dispatch('click'); await tick();
+    assert.equal(ui.login.open, true);
+    ui.email.value = 'person@qq.com';
+    ui.login.close(); await tick();
+    assert.equal(ui.email.value, '');
+    assert.equal(ui.root.activeElement, ui.account);
+    await assertPublicLinks(ui);
+    await ui.account.dispatch('click'); await tick();
+    assert.equal(ui.login.open, true);
+    await ui.login.dispatch('cancel'); await tick();
+    assert.equal(ui.root.activeElement, ui.account);
+    assert.equal(ui.login.open, false);
+  });
+}
 
 test('success status markup is visible, hidden when empty and translated without alerts', () => {
   const html = renderAccessAnnouncement();
@@ -295,7 +256,7 @@ test('success status markup is visible, hidden when empty and translated without
   assert.match(status, / hidden/);
   assert.match(status, /role="status"/);
   assert.match(status, /aria-live="polite"/);
-  assert.equal(translateText('Signed in successfully. Choose a platform to continue.', 'zh-CN'), '登录成功，请选择功能模块继续。');
+  assert.equal(translateText('Signed in successfully.', 'zh-CN'), '登录成功。');
 });
 
 for (const profileComplete of [false, true]) {
@@ -320,7 +281,8 @@ for (const profileComplete of [false, true]) {
     await tick();
     assert.equal(sessions[0], null);
     assert.deepEqual(sessions.at(-1), signedOut());
-    await ui.triggers[0].dispatch('click'); await tick();
+    await ui.account.dispatch('click'); await tick();
+    assert.equal(ui.login.open, true);
     ui.email.value = 'person@qq.com'; ui.code.value = '123456';
     await ui.form.dispatch('submit'); await tick();
     assert.deepEqual(signIns, [{ ...signedIn(), profileComplete }]);
@@ -347,6 +309,7 @@ test('a failed live session refresh clears the profile session hook', async t =>
   assert.equal(sessions.at(-1), null);
   assert.deepEqual(states.at(-1), {loading:false}, 'network failures are not presented as initial loading');
   assert.equal(ui.form.hidden, false);
+  await assertPublicLinks(ui);
 });
 
 test('cancelled live verification updates profile session state without opening a completion prompt', async t => {
@@ -354,7 +317,8 @@ test('cancelled live verification updates profile session state without opening 
   const ui = fixture(t, { request: url => url.endsWith('/verify') ? new Promise(resolve => { finish = resolve; }) : signedOut() });
   const sessions = []; const signIns = [];
   initializeLiveAccess(undefined, { onSession: session => sessions.push(session), onSignIn: session => signIns.push(session) });
-  await tick(); await ui.triggers[0].dispatch('click'); await tick();
+  await tick(); await ui.account.dispatch('click'); await tick();
+  assert.equal(ui.login.open, true);
   ui.email.value = 'person@qq.com'; ui.code.value = '123456';
   const verifying = ui.form.dispatch('submit'); await tick();
   await ui.close.dispatch('click'); finish({ ...signedIn(), profileComplete: false }); await verifying; await tick();
@@ -364,32 +328,19 @@ test('cancelled live verification updates profile session state without opening 
   assert.equal(ui.announcement.hidden, true);
 });
 
-test('SMS sign-in passes its phone session without adding profile state or automatic navigation', async t => {
-  const phoneSession = { ...signedIn(), email: null, phone: '+8613800138000', profileComplete: null };
-  let current = signedOut();
-  const ui = fixture(t, { request: url => {
-    if (url === '/api/auth/sms/verify') current = phoneSession;
-    return current;
-  } });
-  const signIns = [];
-  initializeLiveAccess(undefined, { onSignIn: session => signIns.push(session) }); await tick();
-  await ui.triggers[1].dispatch('click'); await tick();
-  await ui.channels[1].dispatch('click'); ui.phone.value = '13800138000'; ui.code.value = '123456';
-  await ui.form.dispatch('submit'); await tick();
-  assert.deepEqual(signIns, [phoneSession]);
-  assert.deepEqual(ui.destinations, []);
-  assert.equal(ui.calls.filter(([url]) => url.endsWith('/enter')).length, 0);
-});
-
-test('an expired product session clears profile completion for the now anonymous account', async t => {
-  const ui = fixture(t, { request: url => url.endsWith('/enter')
-    ? { errorStatus: 401, errorBody: { message: 'Sign in required.' } }
-    : { ...signedIn(), profileComplete: true } });
+test('an expired session clears profile completion and keeps product links available', async t => {
+  let current = { ...signedIn(), profileComplete: true };
+  const ui = fixture(t, { accountMenu: true, request: () => current });
   const sessions = [];
   initializeLiveAccess(undefined, { onSession: session => sessions.push(session) }); await tick();
-  await ui.triggers[0].dispatch('click'); await tick();
-  assert.equal(sessions.at(-1)?.authenticated, false);
-  assert.equal(sessions.at(-1)?.profileComplete, null);
+  assert.equal(sessions.at(-1).profileComplete, true);
+  await assertPublicLinks(ui);
+  current = signedOut();
+  await ui.browser.dispatch('focus'); await tick();
+  assert.deepEqual(sessions.at(-1), signedOut());
+  await assertPublicLinks(ui);
+  await ui.account.dispatch('click'); await tick();
+  assert.equal(ui.login.open, true);
 });
 
 test('preview profile hooks capture the normalized login email without changing the access storage shape', async t => {
@@ -408,7 +359,8 @@ test('preview profile hooks capture the normalized login email without changing 
     },
   });
   assert.deepEqual(sessions, [{ authenticated: false }]);
-  await ui.triggers[0].dispatch('click');
+  await ui.account.dispatch('click');
+  assert.equal(ui.login.open, true);
   ui.email.value = ' Person@QQ.COM '; await ui.send.dispatch('click'); ui.code.value = '123456';
   await ui.form.dispatch('submit');
   assert.deepEqual(signIns, [{ authenticated: true, email: 'person@qq.com', profileComplete: false }]);
@@ -470,13 +422,18 @@ test('live dropdown logout is single-flight and updates the account without open
   } });
   initializeLiveAccess(); await tick(); await ui.account.dispatch('click');
   const logout = ui.menuLogout.dispatch('click'); await tick();
-  assert.equal(ui.menuLogout.disabled, true);
-  await ui.menuLogout.dispatch('click');
-  assert.equal(ui.calls.filter(([url]) => url === '/api/auth/logout').length, 1);
-  finish(); await logout; await tick();
+  try {
+    assert.equal(ui.menuLogout.disabled, true);
+    await assertPublicLinks(ui);
+    await ui.menuLogout.dispatch('click');
+    assert.equal(ui.calls.filter(([url]) => url === '/api/auth/logout').length, 1);
+  } finally {
+    finish(); await logout; await tick();
+  }
   assert.equal(ui.menu.hidden, true); assert.equal(ui.login.open, false);
   assert.equal(ui.account.getAttribute('aria-haspopup'), 'dialog');
   assert.equal(ui.announcement.textContent, 'You have been logged out.');
+  await assertPublicLinks(ui);
   assert.equal(ui.root.activeElement, ui.account, 'successful logout restores focus after the session refresh enables the avatar');
   await ui.account.dispatch('click'); await tick();
   assert.equal(ui.login.open, true);
@@ -504,5 +461,6 @@ test('preview header dropdown logs out while preserving product history and retu
   await ui.menuLogout.dispatch('click');
   assert.equal(ui.menu.hidden, true);
   assert.deepEqual(JSON.parse(ui.values.get('arviva-access-preview-v1')), {...history,signedIn:false});
+  await assertPublicLinks(ui);
   await ui.account.dispatch('click'); assert.equal(ui.login.open, true);
 });

@@ -38,18 +38,19 @@ test('home is also available at root and legacy content pages are not generated'
   }
 });
 
-test('Research opens directly and Prediction requires sign-in and drug design retains the selected archived platforms', async () => {
+test('both products have direct links independent of JavaScript and login state', async () => {
   const medicine = await readFile(pageFile('/intelligent'), 'utf8');
   assert.match(medicine, /<title>Super Intelligent Medicine \|/);
   assert.doesNotMatch(medicine, /class="company-name"|class="medicine-intro"|class="module-note"/);
   assert.equal((medicine.match(/class="medicine-module"/g) || []).length, 2);
   assert.doesNotMatch(medicine, /功能开发中/);
   const researchCard = medicine.match(/<article[^>]*id="research-platform"[\s\S]*?<\/article>/)[0];
-  assert.ok(researchCard.includes('href="https://research.arvivatherap.com/"'), 'Research links directly to the live platform');
-  assert.doesNotMatch(researchCard, /data-product-open|Sign in required|Sign in to open/);
-  assert.match(medicine, /<button[^>]*data-product-open="module-02"/);
+  const predictionCard = medicine.match(/<article[^>]*id="prediction-platform"[\s\S]*?<\/article>/)[0];
+  assert.match(researchCard, /<a [^>]*href="https:\/\/research\.arvivatherap\.com\/"/);
+  assert.match(predictionCard, /<a [^>]*href="\/prediction-platform"/, 'Without JavaScript the serving environment selects the public Prediction target');
+  assert.match(predictionCard, /data-product-link="module-02"/);
+  assert.doesNotMatch(medicine, /data-product-open|data-product-status|Sign in required|Sign in to open|Log in to continue/);
   assert.doesNotMatch(medicine, /data-access-dialog|data-access-trial|data-access-upgrade|data-demo-grant|1 free trial|Separate product access/);
-  assert.match(medicine, /Sign in to open the platform/);
   assert.ok(researchCard.includes('<h2 id="module-01-title">Research Platform</h2>'));
   assert.ok(medicine.includes('<h2 id="module-02-title">Prediction Platform</h2>'));
   const prediction = await readFile(pageFile('/prediction-platform'), 'utf8');
@@ -58,6 +59,9 @@ test('Research opens directly and Prediction requires sign-in and drug design re
   assert.doesNotMatch(medicine, /href="https:\/\/www\.(?:google|baidu)\.com/);
   await assert.doesNotReject(access(path.join(root,'access.js')));
   await assert.doesNotReject(access(path.join(root,'access-state.js')));
+});
+
+test('drug design retains the selected archived platforms', async () => {
   const design = await readFile(pageFile('/drug-design'), 'utf8');
   assert.match(design, /<title>Innovative Drug Design \|/);
   const archive = JSON.parse(await readFile('backup/2026-10-10/pages/ythpt.json', 'utf8'));

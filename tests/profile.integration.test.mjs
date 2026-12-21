@@ -79,8 +79,7 @@ test('customer profiles use authenticated ownership and preserve login identitie
       assert.equal((await auth.getProfile(second.token)).complete, false);
       assert.equal((await auth.getSession(first.token)).profileComplete, true);
       assert.equal((await pool.query('SELECT phone FROM arviva_users WHERE email = $1', [first.email])).rows[0].phone, null);
-      assert.equal(await auth.canViewProduct(first.token, 'module-01'), true);
-      assert.equal(await auth.canViewProduct(second.token, 'module-01'), true, 'Incomplete profiles must not change product access.');
+      assert.equal((await auth.getSession(second.token)).profileComplete, false);
       now += 61_000;
       await auth.requestCode(first.email, '203.0.113.10');
       const renewed = await auth.verifyCode(first.email, emailDeliveries.at(-1).code, '203.0.113.10');
