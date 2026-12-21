@@ -17,7 +17,7 @@ body.brand-theme {
 
 html:has(.brand-theme) { scroll-padding-top: 130px; }
 .brand-theme ::selection { background: #e2edcb; color: #22362b; }
-.brand-theme :is(a,button,input,textarea,summary):focus-visible {
+.brand-theme :is(a,button,input,textarea):focus-visible {
   outline-color: #527e2b;
 }
 
@@ -173,7 +173,6 @@ html:has(.brand-theme) { scroll-padding-top: 130px; }
 .brand-theme .article-body { color: #526050; }
 .brand-theme .model-grid article { border-color: #e0e6d5; box-shadow: 0 8px 28px #263a2307; }
 .brand-theme .contact-strip { background: linear-gradient(120deg,#f0f5e9,#fcfcf7); border-color: #e0e6d5; }
-.brand-theme .development-symbol { border-color: #d9e5c7; }
 .brand-theme .news-banner {
   background: linear-gradient(90deg,#f6f9f2fa 0%,#f6f9f2ed 42%,#f6f9f220 100%),
     url('/assets/images/ai-biomed-hero-v1.png') center/cover no-repeat;
@@ -195,30 +194,8 @@ html:has(.brand-theme) { scroll-padding-top: 130px; }
 .brand-theme .login-demo { background: #f5f8ef; border-color: #dfe7d4; color: #5c6c50; }
 .brand-theme .demo-badge { color: #4f6e37; }
 .brand-theme .demo-notice p { color: #626e58; }
-.brand-theme .demo-panel { background: #fafcf7; }
-.brand-theme .demo-panel summary,
-.brand-theme .demo-panel-content>p:first-child { color: #4f6446; }
-.brand-theme .demo-panel summary span { color: #728168; }
-.brand-theme .demo-panel summary:focus-visible { outline-color: #527e2b; }
 .brand-theme .secondary-button { border-color: #d5e0c7; color: #355d37; }
 .brand-theme .secondary-button:not(:disabled):hover { border-color: #a7bc8a; }
-.brand-theme .reset-demo-button { border-color: #dce4d4; color: #637058; }
-.brand-theme .reset-demo-button:enabled:hover { background: #eef3e7; }
-.brand-theme .access-smallprint,
-.brand-theme .payment-note,
-.brand-theme .access-back { color: #68765d; }
-.brand-theme .access-back:enabled:hover { color: var(--blue); }
-.brand-theme .access-plan { border-color: #dfe6d5; }
-.brand-theme .trial-plan { background: #f4f8ee; border-color: #d4e2c1; }
-.brand-theme .plan-label { color: #687e53; }
-.brand-theme .access-plan h3 { color: #243a2d; }
-.brand-theme .plan-allowance { color: #355a39; }
-.brand-theme .plan-allowance span { color: #708164; }
-.brand-theme .plan-description { color: #5e6d55; }
-.brand-theme .payment-summary { background: #f6f8f1; border-color: #dfe6d5; }
-.brand-theme .payment-summary h3,
-.brand-theme .payment-line strong { color: #35553a; }
-.brand-theme .payment-line { border-color: #dfe6d5; color: #6a785f; }
 
 @media (max-width:1180px) {
   html:has(.brand-theme) { scroll-padding-top: 174px; }

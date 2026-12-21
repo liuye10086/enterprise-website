@@ -1,6 +1,5 @@
 import { escapeHtml as e, renderArticleBody } from './content.mjs';
 import { renderAccessDialogs, renderAccessAnnouncement, medicineModules } from './access-view.mjs';
-import { PRODUCTS } from './access-state.js';
 import { SECTIONS, ROUTES, ARTICLE_ROUTES } from './routes.mjs';
 import { SITE_COPY as copy } from './site-copy.mjs';
 import { SITE_ZH } from './locale-site-zh.mjs';
@@ -122,10 +121,6 @@ function drugDesign() {
   </div>`;
 }
 
-function platformPlaceholder(product) {
-  return `<section class="development-page"><p class="eyebrow">${e(product.name)}</p><div class="development-symbol" aria-hidden="true">⋯</div><h2>${e(copy.platforms.status)}</h2><a class="primary-button" href="${ROUTES.intelligent}">Back to platforms <span aria-hidden="true">→</span></a></section>`;
-}
-
 export async function renderPages({articles}) {
   const order=ARTICLE_ROUTES.map(article => article.id);
   const sorted = [...articles].sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
@@ -137,8 +132,6 @@ export async function renderPages({articles}) {
     [ROUTES.investors,shell('Investor Zone',ROUTES.investors,investors(),copy.descriptions.investors)],
     [ROUTES.news,shell(copy.newsTitle,ROUTES.news,`<section class="news-banner"><h2>${e(copy.newsTitle)}</h2></section><section class="section news-list">${sorted.map(newsCard).join('')}</section>`,copy.descriptions.news)],
     [ROUTES.contact,shell('Contact Us',ROUTES.contact,`<section class="section contact-page"><h2 class="section-heading">${e(copy.contactTitle)}</h2><div class="contact-grid">${contactDetails()}${contactForm('contact')}</div></section>`,copy.descriptions.contact)]]);
-  const prediction = PRODUCTS.find(product => product.id === 'module-02');
-  pages.set(prediction.url,shell(prediction.name,ROUTES.intelligent,platformPlaceholder(prediction)));
   pages.set('/plans', shell('Plans & payment', ROUTES.intelligent, renderCheckoutPage(), 'Preview monthly plans and payment options for Arviva Therapeutics platforms.', '<link rel="stylesheet" href="/checkout.css"><meta name="robots" content="noindex">', 'checkout'));
   pages.set('/profile', shell('Personal profile', '', renderProfilePage(), 'View and update your personal profile.', '<meta name="robots" content="noindex">'));
   for (const article of sorted) {

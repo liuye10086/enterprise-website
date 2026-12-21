@@ -73,7 +73,7 @@ npm run test:auth
 
 顶部 **Log in** 支持邮箱或中国大陆手机号与六位验证码登录，首次验证成功自动注册，无需密码。验证码 10 分钟有效、最多尝试 5 次，同一目标发送间隔至少 60 秒；会话最长 7 天，退出会撤销服务端会话。数据库保存验证码和会话令牌的摘要，不保存其明文。
 
-在 `/intelligent` 点击 **Research Platform** 会直接打开 [PaperAssist](https://research.arvivatherap.com/)，可在新平台登录。本地预览也使用这一地址。旧 Research 占位页、试用入口和工作台的页面地址会跳转至新平台。原六页中英文介绍保存在 [离线介绍](docs/research-introduction.html)，未加入官网构建。
+在 `/intelligent` 点击 **Research Platform** 会直接打开 [PaperAssist](https://research.arvivatherap.com/)，可在新平台登录。本地预览也使用这一地址。旧 Research 占位页、试用入口和工作台的页面地址会跳转至新平台。旧试用查询及领取接口已下线，官网保留历史数据。原六页中英文介绍保存在 [离线介绍](docs/research-introduction.html)，未加入官网构建。
 
 **Prediction Platform** 直接打开 [Prediction 预览站](https://thesis.arvivatherap.com/)，本机预览打开 `/prediction-demo.html`。Prediction 的套餐预览位于 `/plans?product=module-02`。旧的 Research 套餐链接（包括不带参数的 `/plans`）跳转到 PaperAssist。Prediction 子域名使用构建产物 `dist/prediction-demo.html` 作为站点首页。
 
@@ -97,7 +97,7 @@ npm run test:auth
 - `src/brand-theme.css`：全站 AI 生物医药主题；首页保留原有布局，轮播默认每 5 秒切换，手动切换后重新计时，后台页面或系统要求减少动态效果时暂停。
 - `src/main.js`、`src/runtime-config.js`：页面交互与 live/demo 入口切换；真实服务器提供 live 配置。
 - `src/access-live.js`：邮箱和手机号登录、会话更新与退出。
-- `src/access.js`、`src/access-state.js`：静态演示逻辑及 `PRODUCTS` 产品名称、目标配置。
+- `src/access.js`、`src/access-state.js`：静态登录演示及 `PRODUCTS` 产品名称、跳转目标配置。
 - `src/access-view.mjs`：产品卡片和登录窗口模板。
 - `src/prediction-demo.html` 用于 Prediction 本地预览。
 - `server/`：配置、邮件及短信投递、认证服务与 HTTP 路由。

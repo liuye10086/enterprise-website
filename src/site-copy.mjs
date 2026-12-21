@@ -64,7 +64,6 @@ export const SITE_COPY = {
       'Draft theses and dissertations (bachelor’s, master’s and doctoral)',
     ],
     prediction: 'Exploring AI tools for disease diagnosis, and prediction of disease progression.',
-    status: 'Platform in development',
   },
   investors: {
     title: 'Investing in AI-enabled discovery',

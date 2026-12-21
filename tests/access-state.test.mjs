@@ -86,108 +86,25 @@ test('unknown or inherited stored properties cannot grant access', () => {
   assert.deepEqual(access.normalizeDemoState(raw), freshState());
 });
 
-test('signed-out access takes priority over retained paid eligibility', () => {
+test('preview login and logout preserve historical product flags without mutating stored records', () => {
   const state = freshState();
-  state.products['module-01'].paid = true;
-  assert.equal(access.getProductAccess(state, 'module-01'), 'signed-out');
-  assert.equal(access.getProductAccess(state, 'module-02'), 'signed-out');
-});
-
-test('signing in makes both unused trials available', () => {
-  const state = access.signInDemo(freshState());
-  assert.deepEqual(state, { ...freshState(), signedIn: true });
-  assert.equal(access.getProductAccess(state, 'module-01'), 'trial-available');
-  assert.equal(access.getProductAccess(state, 'module-02'), 'trial-available');
-});
-
-test('signed-out users cannot consume trials or activate products', () => {
-  const state = deepFreeze(freshState());
-  for (const id of ['module-01', 'module-02']) {
-    assert.throws(() => access.consumeTrial(state, id), Error);
-    assert.throws(() => access.activateDemoProduct(state, id), Error);
-  }
-  assert.deepEqual(state, freshState());
-});
-
-test('each product has exactly one trial independent of the other product', () => {
-  const original = { ...freshState(), signedIn: true };
-  const firstUsed = access.consumeTrial(original, 'module-01');
-  assert.deepEqual(firstUsed, {
-    ...original,
-    products: {
-      'module-01': { trialUsed: true, paid: false },
-      'module-02': { trialUsed: false, paid: false },
-    },
-  });
-  assert.equal(access.getProductAccess(firstUsed, 'module-01'), 'trial-used');
-  assert.equal(access.getProductAccess(firstUsed, 'module-02'), 'trial-available');
-  assert.throws(() => access.consumeTrial(firstUsed, 'module-01'), Error);
-  const bothUsed = access.consumeTrial(firstUsed, 'module-02');
-  assert.equal(access.getProductAccess(bothUsed, 'module-02'), 'trial-used');
-  assert.throws(() => access.consumeTrial(bothUsed, 'module-02'), Error);
-});
-
-test('activating one product grants paid access without using either trial', () => {
-  const state = { ...freshState(), signedIn: true };
-  const paid = access.activateDemoProduct(state, 'module-01');
-  assert.deepEqual(paid, {
-    ...state,
-    products: {
-      'module-01': { trialUsed: false, paid: true },
-      'module-02': { trialUsed: false, paid: false },
-    },
-  });
-  assert.equal(access.getProductAccess(paid, 'module-01'), 'paid');
-  assert.equal(access.getProductAccess(paid, 'module-02'), 'trial-available');
-  assert.throws(() => access.consumeTrial(paid, 'module-01'), Error);
-});
-
-test('paid access supersedes an already-used trial without resetting it', () => {
-  const state = { ...freshState(), signedIn: true };
-  state.products['module-02'].trialUsed = true;
-  const paid = access.activateDemoProduct(state, 'module-02');
-  assert.equal(access.getProductAccess(paid, 'module-02'), 'paid');
-  assert.equal(paid.products['module-02'].trialUsed, true);
-});
-
-test('logout and later login preserve used trials and paid products', () => {
-  const state = { ...freshState(), signedIn: true };
   state.products['module-01'].trialUsed = true;
   state.products['module-02'].paid = true;
-  const signedOut = access.signOutDemo(state);
-  assert.deepEqual(signedOut, { ...state, signedIn: false });
-  assert.equal(access.getProductAccess(signedOut, 'module-01'), 'signed-out');
-  assert.equal(access.getProductAccess(signedOut, 'module-02'), 'signed-out');
-  const signedIn = access.signInDemo(signedOut);
-  assert.equal(access.getProductAccess(signedIn, 'module-01'), 'trial-used');
-  assert.equal(access.getProductAccess(signedIn, 'module-02'), 'paid');
+  const original = structuredClone(state);
+  const signedIn = access.signInDemo(deepFreeze(state));
+  const signedOut = access.signOutDemo(deepFreeze(signedIn));
+  assert.deepEqual(state, original);
+  assert.deepEqual(signedIn, { ...original, signedIn: true });
+  assert.deepEqual(signedOut, original);
+  for (const [previous, next] of [[state, signedIn], [signedIn, signedOut]]) {
+    assert.notEqual(next.products, previous.products);
+    for (const { id } of access.PRODUCTS) assert.notEqual(next.products[id], previous.products[id]);
+  }
 });
 
-test('all product operations reject unknown IDs, including prototype names', () => {
-  const state = { ...freshState(), signedIn: true };
+test('product links reject unknown IDs, including prototype names', () => {
   for (const id of ['module-03', '', '__proto__', 'constructor', undefined, null, 1]) {
-    for (const operation of [access.getProductAccess, access.consumeTrial, access.activateDemoProduct]) {
-      assert.throws(() => operation(state, id), Error);
-    }
+    assert.throws(() => access.getProductDestination(id, 'http://localhost:4173/'), /Unknown product/);
+    assert.throws(() => access.getProductProductionUrl(id), /Unknown product/);
   }
-});
-
-test('every state transition leaves frozen input intact and returns independent records', () => {
-  const state = deepFreeze({ ...freshState(), signedIn: true });
-  const snapshot = structuredClone(state);
-  const transitions = [
-    access.signInDemo(state),
-    access.signOutDemo(state),
-    access.consumeTrial(state, 'module-01'),
-    access.activateDemoProduct(state, 'module-02'),
-  ];
-  assert.ok(transitions.every(Boolean));
-  for (const result of transitions) {
-    assert.notEqual(result, state);
-    assert.notEqual(result.products, state.products);
-    for (const id of ['module-01', 'module-02']) {
-      assert.notEqual(result.products[id], state.products[id]);
-    }
-  }
-  assert.deepEqual(state, snapshot);
 });

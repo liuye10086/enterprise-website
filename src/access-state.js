@@ -40,6 +40,7 @@ export function createDemoState() {
   return {
     version: 1,
     signedIn: false,
+    // Keep existing preview sessions compatible when signing in and out.
     products: Object.fromEntries(
       PRODUCTS.map(({ id }) => [id, { trialUsed: false, paid: false }]),
     ),
@@ -71,14 +72,6 @@ function requireProduct(id) {
   }
 }
 
-export function getProductAccess(state, id) {
-  requireProduct(id);
-  const normalized = normalizeDemoState(state);
-  if (!normalized.signedIn) return 'signed-out';
-  if (normalized.products[id].paid) return 'paid';
-  return normalized.products[id].trialUsed ? 'trial-used' : 'trial-available';
-}
-
 export function signInDemo(state) {
   const next = normalizeDemoState(state);
   next.signedIn = true;
@@ -88,22 +81,5 @@ export function signInDemo(state) {
 export function signOutDemo(state) {
   const next = normalizeDemoState(state);
   next.signedIn = false;
-  return next;
-}
-
-export function consumeTrial(state, id) {
-  if (getProductAccess(state, id) !== 'trial-available') {
-    throw new Error('A signed-in account with an unused trial is required.');
-  }
-  const next = normalizeDemoState(state);
-  next.products[id].trialUsed = true;
-  return next;
-}
-
-export function activateDemoProduct(state, id) {
-  requireProduct(id);
-  const next = normalizeDemoState(state);
-  if (!next.signedIn) throw new Error('Sign in before activating a demo product.');
-  next.products[id].paid = true;
   return next;
 }

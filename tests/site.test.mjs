@@ -4,14 +4,22 @@ import { readFile, access } from 'node:fs/promises';
 import path from 'node:path';
 
 const root = path.resolve('dist');
-const routes = ['/home','/about','/intelligent','/drug-design','/investors','/news','/contact','/prediction-platform'];
+const routes = ['/home','/about','/intelligent','/drug-design','/investors','/news','/contact'];
 const articleIds = ['3099692','7224','7114','7062','7050'];
 const articleRoutes = ['recruitment-join-us-to-redefine-medicine','glp-1-the-key-behind-weight-loss','gut-microbiota-and-feeding-behavior','alzheimers-disease-pathogenesis','alzheimers-drug-development-pipeline-2025'].map(slug => '/news/'+slug);
 const pageFile = route => path.join(root, route.endsWith('.html') ? route : route + '/index.html');
 
-test('retired Research pages and the offline introduction stay out of the web build', async () => {
-  for (const route of ['/research-platform', '/research-access', '/research-entry', '/research-workspace', '/research-demo.html', '/research-introduction.html']) {
-    await assert.rejects(access(pageFile(route)), {code: 'ENOENT'});
+test('retired product pages and the offline introduction stay out of the web build', async () => {
+  for (const route of ['/prediction-platform', '/research-platform', '/research-access', '/research-entry', '/research-workspace', '/research-demo.html', '/research-introduction.html']) {
+    await assert.rejects(access(pageFile(route)), {code: 'ENOENT'}, route);
+  }
+});
+
+test('the current homepage and news theme ships without obsolete background copies', async () => {
+  const files = JSON.parse(await readFile(path.join(root, '.build-manifest.json'), 'utf8'));
+  assert.ok(files.includes('assets/images/ai-biomed-hero-v1.png'));
+  for (const file of ['33316492.png', 'template-backgrounds/home-51444596.jpg', '33314051.jpg']) {
+    assert.ok(!files.includes('assets/images/' + file), file);
   }
 });
 
@@ -24,9 +32,9 @@ test('all site routes are independently generated with navigation', async () => 
     assert.match(html, /Arviva Therapeutics/);
     assert.match(html, /href="\/home"[^>]*>Home Page<\/a>/);
     assert.doesNotMatch(html, /href="\/(?:sy|gywm|kyfw|ythpt|tzzzq|xwzx|lxwm|newsinfo)(?:[/?#"])/);
-    for (const section of routes.slice(0,7)) assert.ok(html.includes(`href="${section}"`), `${route} links to ${section}`);
+    for (const section of routes) assert.ok(html.includes(`href="${section}"`), `${route} links to ${section}`);
     if (route.startsWith('/news/')) assert.match(html, /href="\/news" aria-current="page"/);
-    else if (routes.slice(0,7).includes(route)) assert.ok(html.includes(`href="${route}" aria-current="page"`));
+    else if (routes.includes(route)) assert.ok(html.includes(`href="${route}" aria-current="page"`));
   }
 });
 
@@ -53,9 +61,6 @@ test('both products have direct links independent of JavaScript and login state'
   assert.doesNotMatch(medicine, /data-access-dialog|data-access-trial|data-access-upgrade|data-demo-grant|1 free trial|Separate product access/);
   assert.ok(researchCard.includes('<h2 id="module-01-title">Research Platform</h2>'));
   assert.ok(medicine.includes('<h2 id="module-02-title">Prediction Platform</h2>'));
-  const prediction = await readFile(pageFile('/prediction-platform'), 'utf8');
-  assert.match(prediction, /<title>Prediction Platform \|/);
-  assert.match(prediction, /<h2>Platform in development<\/h2>/);
   assert.doesNotMatch(medicine, /href="https:\/\/www\.(?:google|baidu)\.com/);
   await assert.doesNotReject(access(path.join(root,'access.js')));
   await assert.doesNotReject(access(path.join(root,'access-state.js')));
@@ -94,7 +99,9 @@ test('every rendered internal link and media reference resolves locally', async 
     const html = await readFile(pageFile(route), 'utf8');
     const refs = [...html.matchAll(/(?:src|href|poster)="(\/[^"#?]*)[^" ]*"/g)].map(match => match[1]);
     for (const ref of refs) {
-      const filename = path.extname(ref) ? path.join(root, ref) : pageFile(ref);
+      // The preview server redirects the public Prediction link to its local demo.
+      const target = ref === '/prediction-platform' ? '/prediction-demo.html' : ref;
+      const filename = path.extname(target) ? path.join(root, target) : pageFile(target);
       await assert.doesNotReject(access(filename), `${route} refers to missing ${ref}`);
     }
   }

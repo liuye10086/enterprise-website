@@ -52,8 +52,6 @@ export const SITE_ZH = {
   "Draft SCI research papers (for high-impact journals)": "生成 SCI 科研论文（高影响因子论文）",
   "Draft theses and dissertations (bachelor’s, master’s and doctoral)": "生成毕业论文初稿（本科、硕士、博士论文）",
   "Exploring AI tools for disease diagnosis, and prediction of disease progression.": "探索用于疾病诊断和疾病进展预测的 AI 工具。",
-  "Platforms are in development. Each product has a separate trial and access plan.": "各平台正在开发中。每个产品均有独立的试用与访问方案。",
-  "Platform in development": "平台开发中",
 
   "Investing in AI-enabled discovery": "投资 AI 赋能的药物研发",
   "Arviva Therapeutics brings together AI, biological research and a focus on unmet medical needs. Our strategy is to build long-term value through drug discovery, intellectual property and scientific collaboration.": "Arviva Therapeutics 将 AI 与生物学研究相结合，聚焦尚未满足的医疗需求。我们致力于通过药物研发、知识产权与科研合作创造长期价值。",
@@ -75,7 +73,6 @@ export const SITE_ZH = {
   "Partner in AI-enabled discovery": "携手开展 AI 赋能的药物研发",
   "Discuss collaboration": "洽谈合作",
   "News & Insights": "新闻与洞察",
-  "In development": "开发中",
   "Contact & collaboration": "联系与合作",
   "Discuss research, licensing or collaboration. Opens your email app. Nothing is sent automatically.": "洽谈研究、许可或合作事宜。提交后将打开您的邮件应用，不会自动发送任何内容。",
 
@@ -120,9 +117,7 @@ export const SITE_ZH = {
   "Your browser does not support video.": "您的浏览器不支持视频播放。",
   "Download video": "下载视频",
   "Arviva Therapeutics investment and development model": "Arviva Therapeutics 投资与发展模式",
-  "Back to home": "返回首页",
   "Back to home →": "返回首页 →",
-  "Back to platforms": "返回平台页面",
   "All news": "全部新闻",
   "← News & Insights": "← 新闻与洞察",
   "Page not found": "页面未找到",
@@ -138,7 +133,5 @@ export const SITE_ZH = {
   "Investor Zone | Arviva Therapeutics": "投资者专区 | Arviva Therapeutics",
   "News & Insights | Arviva Therapeutics": "新闻与洞察 | Arviva Therapeutics",
   "Contact Us | Arviva Therapeutics": "联系我们 | Arviva Therapeutics",
-  "Research Platform | Arviva Therapeutics": "研究平台 | Arviva Therapeutics",
-  "Prediction Platform | Arviva Therapeutics": "预测平台 | Arviva Therapeutics",
   "Page not found | Arviva Therapeutics": "页面未找到 | Arviva Therapeutics",
 };

@@ -76,23 +76,18 @@ export function createApp({config,auth,mailer,sms={ready:false,development:false
         if(req.method!=='GET')return json(res,405,{error:'method_not_allowed',message:'Method not allowed.'},{Allow:'GET'});
         return json(res,200,sessionView(await auth.getSession(tokenFrom(req))));
       }
-      if(pathname==='/api/research/access'){
-        if(req.method!=='GET')return json(res,405,{error:'method_not_allowed',message:'Method not allowed.'},{Allow:'GET'});
-        return json(res,200,await auth.getResearchAccess(tokenFrom(req)));
-      }
       if(pathname==='/api/profile'){
         if(req.method==='GET')return json(res,200,await auth.getProfile(tokenFrom(req)));
         if(req.method!=='POST')return json(res,405,{error:'method_not_allowed',message:'Method not allowed.'},{Allow:'GET, POST'});
       }
       const enter=/^\/api\/products\/(module-0[12])\/enter$/.exec(pathname);
-      if(!enter&&!['/api/research/trial','/api/profile','/api/auth/request-code','/api/auth/verify','/api/auth/sms/request-code','/api/auth/sms/verify','/api/auth/logout'].includes(pathname))return json(res,404,{error:'not_found',message:'Not found.'});
+      if(!enter&&!['/api/profile','/api/auth/request-code','/api/auth/verify','/api/auth/sms/request-code','/api/auth/sms/verify','/api/auth/logout'].includes(pathname))return json(res,404,{error:'not_found',message:'Not found.'});
       if(req.method!=='POST')return json(res,405,{error:'method_not_allowed',message:'Method not allowed.'},{Allow:'POST'});
       if(req.headers.origin!==config.origin||req.headers['sec-fetch-site']==='cross-site')throw fail(403,'invalid_origin','This request must come from this website.');
       if(req.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/json')throw fail(415,'invalid_content_type','Use application/json.');
       const body=await bodyFrom(req);
       if(enter)return json(res,200,{url:getProductProductionUrl(enter[1])});
       const token=tokenFrom(req),ip=clientIp(req,config);
-      if(pathname==='/api/research/trial')return json(res,200,await auth.startResearchTrial(token));
       if(pathname==='/api/profile')return json(res,200,await auth.saveProfile(token,body));
       if(pathname==='/api/auth/request-code'){
         if(!mailer.ready)throw fail(503,'mail_unavailable','Email sign-in is not configured yet.');

@@ -90,3 +90,13 @@ test('dynamic countdowns and account messages retain their variables and restore
   assert.equal(i18n.translateText('Account: someone+tag@example.com', 'zh-CN'), '账户：someone+tag@example.com');
   assert.equal(i18n.translateText('Signed in as 138****8000', 'zh-CN'), '已登录：138****8000');
 });
+
+test('both product links and current preview and live login prompts are translated', () => {
+  const zh = value => i18n.translateText(value, 'zh-CN');
+  assert.equal(zh('Open product'), '打开产品');
+  assert.equal(zh('Prediction Platform'), '预测平台');
+  assert.equal(zh('Local sign-in preview. No email is sent.'), '本地登录流程预览，不会发送邮件。');
+  assert.equal(zh('Phone / SMS'), '手机 / 短信');
+  assert.equal(zh('Email'), '邮箱');
+  assert.equal(zh('Your account'), '您的账户');
+});
