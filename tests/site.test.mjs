@@ -20,7 +20,8 @@ test('only the project chooser embeds all six bilingual slides, with just the se
   const dialog = medicine.match(/<dialog[^>]*id="project-tour"[^>]*>[\s\S]*?<\/dialog>/)?.[0];
   assert.ok(dialog, 'the project chooser needs its introduction dialog');
   const original = await readFile('docs/research-introduction.html', 'utf8');
-  const slides = original.match(/<section class="tour-slide"[^>]*>[\s\S]*?<\/section>/g);
+  assert.equal(dialog.includes('\r'), false, 'the generated project tour must use LF on every platform');
+  const slides = original.replaceAll('\r\n', '\n').match(/<section class="tour-slide"[^>]*>[\s\S]*?<\/section>/g);
   assert.equal(slides.length, 6);
   for (const slide of slides) assert.ok(dialog.includes(slide.replaceAll('../src/assets/', '/assets/')));
   assert.equal((dialog.match(/data-tour-slide\b/g) || []).length, 6);

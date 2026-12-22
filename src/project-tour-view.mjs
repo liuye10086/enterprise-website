@@ -4,7 +4,7 @@ export async function renderProjectTour(languageToggle) {
   // The archived presentation owns the copy, figures and attributions. Keep its
   // standalone scripts, styles and retired workspace controls out of the site.
   const html = await readFile(new URL('../docs/research-introduction.html', import.meta.url), 'utf8');
-  const slides = html.match(/<section class="tour-slide" data-tour-slide\b[^>]*>[\s\S]*?<\/section>/g);
+  const slides = html.replaceAll('\r\n', '\n').match(/<section class="tour-slide" data-tour-slide\b[^>]*>[\s\S]*?<\/section>/g);
   if (slides?.length !== 6) throw new Error('Expected six slides in research-introduction.html');
   const dots = slides.map((_, i) => `<button class="tour-dot" type="button" data-tour-go="${i}" aria-label="Show slide ${i + 1}"></button>`);
   return `<button class="tour-launch" id="tour-open" type="button" aria-haspopup="dialog" aria-controls="project-tour" hidden>
