@@ -435,7 +435,9 @@ export function initializeLiveAccess(onOpen = () => {}, profile = {}) {
     resendTimer = null;
   });
   window.addEventListener('pageshow', event => {
-    if (event.persisted) announce('');
+    // First display already has an in-flight session check from initialization.
+    if (!event.persisted) return;
+    announce('');
     startResendTimer();
     void refreshSession();
   });

@@ -20,7 +20,7 @@ test('retired product pages and the standalone introduction URL stay out of the 
 
 test('only the project chooser embeds all six bilingual slides, with just the seven referenced images', async () => {
   const medicine = await readFile(pageFile('/intelligent'), 'utf8');
-  const dialog = medicine.match(/<dialog[^>]*id="project-tour"[^>]*>[\s\S]*?<\/dialog>/)?.[0];
+  const dialog = medicine.match(/<dialog[^>]*id="project-tour"[^>]*>[\s\S]*?<\/dialog>/)?.[0]?.replace(/\?v=[0-9a-f]{16}(?=")/g, '');
   assert.ok(dialog, 'the project chooser needs its introduction dialog');
   const original = await readFile('docs/research-introduction.html', 'utf8');
   assert.equal(dialog.includes('\r'), false, 'the generated project tour must use LF on every platform');
@@ -50,7 +50,7 @@ test('only the project chooser embeds all six bilingual slides, with just the se
 
 test('website figures show only artwork and the third slide pairs Nature and Science without labels', async () => {
   const html = await readFile(pageFile('/intelligent'), 'utf8');
-  const panels = [...html.matchAll(/<figure class="tour-visual">([\s\S]*?)<\/figure>/g)].map(match => match[1]);
+  const panels = [...html.matchAll(/<figure class="tour-visual">([\s\S]*?)<\/figure>/g)].map(match => match[1].replace(/\?v=[0-9a-f]{16}(?=")/g, ''));
   assert.equal(panels.length, 6);
   for (const panel of panels) {
     assert.ok(!panel.includes('<figcaption'), 'no caption area below the image');
@@ -170,7 +170,8 @@ test('every rendered internal link and media reference resolves locally', async 
 test('home includes local playable videos and contact action explains the email draft', async () => {
   const home = await readFile(pageFile('/home'), 'utf8');
   assert.equal((home.match(/<video\b/g) || []).length, 3);
-  assert.match(home, /preload="metadata"/);
+  assert.equal((home.match(/<video\b[^>]*preload="none"[^>]*poster="\/assets\/images\/[^"]+"/g) || []).length, 3,
+    'display the three posters without downloading videos before playback');
   const contact = await readFile(pageFile('/contact'), 'utf8');
   assert.match(contact, /Open email draft/);
   assert.match(contact, /Nothing is sent automatically/);

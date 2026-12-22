@@ -1,9 +1,6 @@
 import { initializeAccess } from './access.js';
 import { initializeLiveAccess } from './access-live.js';
-import { mode } from './runtime-config.js';
 import { initializeLanguage, translateText } from './i18n.js';
-import { initializeModuleHighlight } from './module-highlight.js';
-import { initializeProjectTour } from './project-tour.js';
 import { initializeProfile } from './profile.js';
 import { getProductDestination } from './access-state.js';
 export { initializeModuleHighlight } from './module-highlight.js';
@@ -129,19 +126,33 @@ export function initializeCarousel(root = document, browser = root.defaultView) 
   };
 }
 
+// Only account controls depend on the per-visit configuration. The rest of
+// the page can respond immediately, even while this request is outstanding.
+async function initializeAccounts(onOpen) {
+  const triggers = document.querySelectorAll('[data-login-open]');
+  triggers.forEach(button => { button.disabled = true; });
+  let mode;
+  try {
+    ({ mode } = await import('./runtime-config.js'));
+  } catch {
+    const status = document.querySelector('[data-access-announcement]');
+    status.textContent = 'Unable to reach the server. Please try again.';
+    status.hidden = false;
+    return;
+  }
+  triggers.forEach(button => { button.disabled = false; });
+  const profile = initializeProfile({mode});
+  (mode === 'live' ? initializeLiveAccess : initializeAccess)(onOpen, profile);
+}
+
 function initialize() {
   initializeProductLinks();
   initializeLanguage();
   initializeFormLanguage();
   const setMenu = initializeNavigation();
   document.querySelector('[data-language-toggle]')?.addEventListener('click',()=>setMenu(false));
-  const profile = initializeProfile({mode});
-  (mode === 'live' ? initializeLiveAccess : initializeAccess)(()=>setMenu(false), profile);
+  void initializeAccounts(()=>setMenu(false));
   initializeCarousel();
-  const tour = initializeProjectTour();
-  // Keep the full three-second deep-link highlight visible after the modal closes.
-  if (tour?.open) tour.addEventListener('close', () => initializeModuleHighlight(), { once: true });
-  else initializeModuleHighlight();
 
   const videos = [...document.querySelectorAll('video')];
   videos.forEach(video=>video.addEventListener('play',()=>videos.forEach(other=>{if(other!==video) other.pause();})));

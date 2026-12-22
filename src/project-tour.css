@@ -1,7 +1,7 @@
 /* The introduction is exclusive to the project chooser. */
 html:has(.project-tour[open]) { overflow:hidden; }
 .tour-launch {
-  display:flex; align-items:center; gap:9px; margin:22px auto 0; padding:10px 14px;
+  display:flex; align-items:center; gap:9px; min-height:44px; margin:22px 0 0 auto; padding:10px 14px;
   color:var(--blue); background:none; border:1px solid #d9e3d1; border-radius:8px; font-size:15px;
 }
 .tour-launch:hover { background:var(--brand-soft); }

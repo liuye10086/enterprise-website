@@ -1,3 +1,5 @@
+import { initializeModuleHighlight } from './module-highlight.js';
+
 export function initializeProjectTour(root = document, browser = root.defaultView) {
   const dialog = root.getElementById('project-tour');
   if (typeof dialog?.showModal !== 'function') return;
@@ -94,4 +96,11 @@ export function initializeProjectTour(root = document, browser = root.defaultVie
   updatePlayback();
   if (browser.performance?.getEntriesByType('navigation')[0]?.type !== 'back_forward') open();
   return dialog;
+}
+
+if (typeof document !== 'undefined') {
+  const tour = initializeProjectTour();
+  // Keep the full three-second deep-link highlight visible after the modal closes.
+  if (tour?.open) tour.addEventListener('close', () => initializeModuleHighlight(), { once: true });
+  else initializeModuleHighlight();
 }

@@ -1,13 +1,33 @@
 import http from 'node:http';
-import {open, realpath, stat} from 'node:fs/promises';
+import {open, readFile, realpath, stat} from 'node:fs/promises';
 import path from 'node:path';
 import {publicRedirect, retiredPageRedirect} from '../src/routes.mjs';
 
 const mime = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff2': 'font/woff2', '.pdf': 'application/pdf'};
 const within = (root, file) => { const relative = path.relative(root, file); return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative)); };
 
+// A build can replace dist while the process is running. Reuse the small
+// version table only while the same manifest remains on disk.
+function versionLookup(root) {
+  const manifest = path.join(root, '.asset-versions.json');
+  let key, versions = {};
+  return async function matches(pathname, search) {
+    if (!/^\?v=[0-9a-f]{16}$/.test(search)) return false;
+    try {
+      const info = await stat(manifest);
+      const current = [info.ino, info.size, info.mtimeMs, info.ctimeMs].join(':');
+      if (key !== current) {
+        versions = JSON.parse(await readFile(manifest, 'utf8'));
+        key = current;
+      }
+      return versions[pathname] === search.slice(3);
+    } catch { return false; } // A partial dev rebuild must not produce long-lived entries.
+  };
+}
+
 export function createStaticServer({root, beforeRequest, beforeFile, predictionTarget}) {
   const absoluteRoot = path.resolve(root);
+  const matchesVersion = versionLookup(absoluteRoot);
   return http.createServer(async (req, res) => {
     const reply = (status, message, headers = {}) => {
       res.writeHead(status, {'Content-Type': 'text/plain; charset=utf-8', ...headers});
@@ -43,6 +63,23 @@ export function createStaticServer({root, beforeRequest, beforeFile, predictionT
       // Authorize the resolved target too: symlinks and NTFS short names can alias a protected route.
       if (beforeFile && await beforeFile(req,res,{realRoot,realFile,search})) return;
       const headers = {'Content-Type': mime[path.extname(file).toLowerCase()] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': res.getHeader('Cache-Control') || 'no-cache'};
+      if (!res.hasHeader('Cache-Control')) {
+        const resource = '/' + path.relative(realRoot, realFile).split(path.sep).join('/');
+        if (resource === '/runtime-config.js') {
+          headers['Cache-Control'] = 'no-store';
+        } else if (resource.endsWith('.html')) {
+          if (resource !== '/profile/index.html') headers['Cache-Control'] = 'private, max-age=60, must-revalidate';
+        } else if (await matchesVersion(resource, search)) {
+          headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+        }
+        if (headers['Cache-Control'] !== 'no-store') {
+          const tag = 'W/"' + [info.ino, info.size, info.mtimeMs, info.ctimeMs].join('-') + '"';
+          headers.ETag = tag;
+          if (req.headers['if-none-match']?.split(',').some(value => value.trim() === tag || value.trim() === '*')) {
+            res.writeHead(304, headers); res.end(); return;
+          }
+        }
+      }
       let start = 0, end = info.size - 1, status = 200;
       if (req.headers.range) {
         const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);

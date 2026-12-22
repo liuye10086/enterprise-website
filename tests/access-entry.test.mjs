@@ -112,6 +112,15 @@ async function assertPublicLinks(ui) {
   assert.deepEqual(ui.destinations, [], 'only the browser follows the native link');
 }
 
+test('initial page display checks the session once and a history restore checks it again', async t => {
+  const ui = fixture(t);
+  initializeLiveAccess(); await tick();
+  await ui.browser.dispatch('pageshow', { persisted:false }); await tick();
+  assert.equal(ui.calls.length, 1);
+  await ui.browser.dispatch('pageshow', { persisted:true }); await tick();
+  assert.deepEqual(ui.calls.map(call => call[0]), ['/api/session', '/api/session']);
+});
+
 test('loading account state leaves both product links active', async t => {
   let finish;
   const ui = fixture(t, { request: () => new Promise(resolve => { finish = resolve; }) });

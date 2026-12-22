@@ -157,7 +157,7 @@ html[lang="zh-CN"] .research-focus-copy[lang="zh-CN"]{display:block}
 @media(max-width:400px){#primary-navigation{grid-template-columns:1fr}#primary-navigation a{min-height:48px}.hero h2{font-size:25px}.hero p{font-size:19px}}
 
 /* Super Intelligent Medicine module entry page. */
-.medicine-page{padding:28px 0 64px}
+.medicine-page{padding:28px 0 24px}
 .medicine-modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 .medicine-module{--module-accent:var(--blue);--module-soft:#edf6f3;position:relative;display:flex;flex-direction:column;min-width:0;padding:30px 34px 28px;border:1px solid var(--line);border-radius:var(--radius-lg);background:#fff;transition:border-color .2s,box-shadow .2s;color:var(--ink)}
 .medicine-module:nth-child(2){--module-accent:#597d37;--module-soft:#f1f6eb}
@@ -249,7 +249,7 @@ body:has(.login-dialog[open]){overflow:hidden}
 }
 
 @media(max-width:640px){
-  .medicine-page{padding:14px 0 38px}
+  .medicine-page{padding-top:14px}
   .medicine-modules{grid-template-columns:1fr;gap:16px}.medicine-module{padding:24px;border-radius:12px}.module-topline{margin-bottom:20px}.medicine-module h2{font-size:25px}.module-destination{margin-bottom:22px}
   .login-dialog{padding:28px 22px}.login-brand{font-size:10px;margin-bottom:22px}.login-dialog h2{font-size:28px}.login-description{font-size:13px}.login-code-row{gap:8px}.send-code-button{padding:10px 12px}
 }
