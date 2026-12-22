@@ -72,6 +72,7 @@ function fixture({ hostname = 'localhost', search = '', lang = 'en', hovering = 
   const counter = element('tour-counter');
   const choose = element('tour-choose');
   const play = element('tour-play');
+  const sources = element('tour-sources');
   const heading = element('heading', { dataset: { en: 'Draft', zh: '初稿' } });
   const image = element('image', { dataset: { altEn: 'Chart', altZh: '图表' } });
   const language = element('language');
@@ -108,7 +109,7 @@ function fixture({ hostname = 'localhost', search = '', lang = 'en', hovering = 
   } else runInNewContext(tourController(), { document, location, window: browser, URLSearchParams, Event, ...clock },
     { filename: 'research-demo.html#research-tour-script', timeout: 1000 });
   if (autoOpen) advance(1000);
-  return { document, browser, initialFocus, dialog, viewport, previous, next, close, reopen, counter, slides, dots, timers, advance, choose, play, heading, image, language };
+  return { document, browser, initialFocus, dialog, viewport, previous, next, close, reopen, counter, slides, dots, timers, advance, choose, play, heading, image, language, sources };
 }
 
 function assertSlide(ui, index) {
@@ -154,16 +155,16 @@ test('the backdrop does not pause the website tour and explicit Play works under
   ui.advance(3000); assertSlide(ui, 2);
 });
 
-test('website slides loop and respect hover, hidden tabs, keyboard focus and manual pause', () => {
+test('website slides loop and pause for hover, image credits, hidden tabs and manual pause', () => {
   const ui = fixture({ website:true, autoOpen:false });
   ui.advance(15000); assertSlide(ui, 5);
   ui.advance(3000); assertSlide(ui, 0);
   ui.dialog.dispatch('pointerenter', {pointerType:'mouse', clientX:100, clientY:120});
   ui.advance(6000); assertSlide(ui, 0);
-  ui.slides[0].dispatch('focusin');
+  ui.sources.dispatch('toggle', {newState:'open'});
   ui.dialog.dispatch('pointerleave', {pointerType:'mouse'});
   ui.advance(6000); assertSlide(ui, 0);
-  ui.slides[0].dispatch('focusout');
+  ui.sources.dispatch('toggle', {newState:'closed'});
   ui.document.hidden = true; ui.document.dispatch('visibilitychange');
   ui.advance(6000); assertSlide(ui, 0);
   ui.document.hidden = false; ui.document.dispatch('visibilitychange');

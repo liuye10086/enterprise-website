@@ -9,6 +9,7 @@ export const ACCESS_ZH = {
   'Research Platform': '研究平台',
   'Prediction Platform': '预测平台',
   'Research overview': '科研项目介绍',
+  'Image credits': '图片来源',
   'View project introduction': '查看项目介绍',
   'Close introduction': '关闭项目介绍',
   'Choose a project': '选择项目',

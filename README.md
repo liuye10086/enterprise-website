@@ -75,7 +75,7 @@ npm run test:auth
 
 进入 `/intelligent` 时，页面自动弹出六页中英文项目介绍。点击「选择项目」、右上角关闭按钮或按 Esc 后，即可免登录选择两个项目。点击「查看项目介绍」可重看。浏览器后退返回时不会再次弹出。关闭 JavaScript 时仍可直接使用项目链接。
 
-官网构建复用[离线介绍](docs/research-introduction.html)的六页正文、图注和七张配图。独立离线文件仍可直接打开。更新原件后需重新运行 `npm run build`。
+官网构建复用[离线介绍](docs/research-introduction.html)的六页正文和七张配图，图注及署名可通过弹窗顶部的「图片来源」按钮查看。独立离线文件仍可直接打开。更新原件后需重新运行 `npm run build`。
 
 点击 **Research Platform** 会直接打开 [PaperAssist](https://research.arvivatherap.com/)，可在新平台登录。本地预览也使用这一地址。旧 Research 占位页、试用入口和工作台的页面地址会跳转至新平台。旧试用查询及领取接口已下线，官网保留历史数据。
 

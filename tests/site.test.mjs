@@ -23,7 +23,12 @@ test('only the project chooser embeds all six bilingual slides, with just the se
   assert.equal(dialog.includes('\r'), false, 'the generated project tour must use LF on every platform');
   const slides = original.replaceAll('\r\n', '\n').match(/<section class="tour-slide"[^>]*>[\s\S]*?<\/section>/g);
   assert.equal(slides.length, 6);
-  for (const slide of slides) assert.ok(dialog.includes(slide.replaceAll('../src/assets/', '/assets/')));
+  for (const slide of slides) {
+    assert.ok(dialog.includes(slide.match(/<div class="tour-copy">[\s\S]*?<\/div>\s*<\/div>/)[0]));
+    for (const [image] of slide.matchAll(/<img [^>]+>/g)) {
+      assert.ok(dialog.includes(image.replace('../src/assets/', '/assets/')));
+    }
+  }
   assert.equal((dialog.match(/data-tour-slide\b/g) || []).length, 6);
   assert.equal((dialog.match(/data-tour-go=/g) || []).length, 6);
   assert.match(dialog, /data-language-toggle/);
@@ -38,6 +43,23 @@ test('only the project chooser embeds all six bilingual slides, with just the se
   for (const file of files.filter(file => file.endsWith('.html') && file !== 'intelligent/index.html')) {
     assert.doesNotMatch(await readFile(path.join(root, file), 'utf8'), /project-tour|data-tour-slide|assets\/research\//, file);
   }
+});
+
+test('website figures show only artwork and the third slide pairs Nature and Science without labels', async () => {
+  const html = await readFile(pageFile('/intelligent'), 'utf8');
+  const panels = [...html.matchAll(/<figure class="tour-visual">([\s\S]*?)<\/figure>/g)].map(match => match[1]);
+  assert.equal(panels.length, 6);
+  for (const panel of panels) {
+    assert.ok(!panel.includes('<figcaption'), 'no caption area below the image');
+    assert.equal(panel.replace(/<[^>]+>/g, '').trim(), '', 'no extra text or dates below images');
+  }
+  assert.deepEqual(panels.map(panel => (panel.match(/<img /g) || []).length), [1, 1, 2, 1, 1, 1]);
+  assert.deepEqual([...panels[2].matchAll(/src="\/assets\/research\/([^"]+)"/g)].map(m => m[1]),
+    ['nature-2026-10-15.png', 'science-2026-09-03.jpg']);
+  const sources = html.match(/<ol id="tour-sources"[^>]*>([\s\S]*?)<\/ol>/)?.[1];
+  assert.ok(sources?.includes('Pérez et al.') && sources.includes('CC BY 4.0'));
+  assert.ok(sources.includes('Maayan Harel') && sources.includes('AAAS') && sources.includes('Philip Hubbard'));
+  assert.match(html, /popovertarget="tour-sources"/);
 });
 
 test('the current homepage and news theme ships without obsolete background copies', async () => {

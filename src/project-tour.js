@@ -5,6 +5,7 @@ export function initializeProjectTour(root = document, browser = root.defaultVie
   const slides = [...dialog.querySelectorAll('[data-tour-slide]')];
   const dots = [...dialog.querySelectorAll('[data-tour-go]')];
   const viewport = root.getElementById('tour-slides');
+  const sources = root.getElementById('tour-sources');
   const previous = root.getElementById('tour-prev');
   const next = root.getElementById('tour-next');
   const play = root.getElementById('tour-play');
@@ -15,7 +16,7 @@ export function initializeProjectTour(root = document, browser = root.defaultVie
 
   function translate() {
     const chinese = root.documentElement.lang === 'zh-CN';
-    for (const el of viewport.querySelectorAll('[data-en]')) el.textContent = chinese ? el.dataset.zh : el.dataset.en;
+    for (const el of dialog.querySelectorAll('[data-en]')) el.textContent = chinese ? el.dataset.zh : el.dataset.en;
     for (const img of viewport.querySelectorAll('[data-alt-en]')) img.alt = chinese ? img.dataset.altZh : img.dataset.altEn;
   }
   function schedule() {
@@ -75,15 +76,16 @@ export function initializeProjectTour(root = document, browser = root.defaultVie
   dialog.addEventListener('pointerenter', trackPointer);
   dialog.addEventListener('pointermove', trackPointer);
   dialog.addEventListener('pointerleave', event => setHover(event, false));
-  for (const slide of slides) {
-    slide.addEventListener('focusin', event => { reading = event.target.matches(':focus-visible'); schedule(); });
-    slide.addEventListener('focusout', () => { reading = false; schedule(); });
-  }
+  sources.addEventListener('toggle', event => {
+    reading = event.newState === 'open';
+    schedule();
+  });
   root.addEventListener('visibilitychange', schedule);
   dialog.querySelector('[data-language-toggle]').addEventListener('click', translate);
   root.getElementById('tour-close').addEventListener('click', () => dialog.close());
   root.getElementById('tour-choose').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
+    sources.hidePopover?.();
     browser.clearTimeout(timer);
     if (root.activeElement === root.body) root.getElementById('project-heading')?.focus({preventScroll:true});
   });
