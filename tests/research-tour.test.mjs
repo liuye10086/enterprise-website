@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
+import { initializeProjectTour } from '../src/project-tour.js';
 
 const html = await readFile(new URL('../docs/research-introduction.html', import.meta.url), 'utf8');
 
@@ -11,7 +12,7 @@ function tourController() {
   return source;
 }
 
-function fixture({ hostname = 'localhost', search = '', lang = 'en', hovering = false, autoOpen = true, readyState = 'complete' } = {}) {
+function fixture({ hostname = 'localhost', search = '', lang = 'en', hovering = false, autoOpen = true, readyState = 'complete', website = false, reduced = false } = {}) {
   const nodes = new Map();
   const timers = new Map();
   let now = 0, timerId = 0;
@@ -69,9 +70,17 @@ function fixture({ hostname = 'localhost', search = '', lang = 'en', hovering = 
   const close = element('tour-close', { textContent: 'Close' });
   const reopen = element('tour-open', { textContent: 'Introduction', hidden: true });
   const counter = element('tour-counter');
+  const choose = element('tour-choose');
+  const play = element('tour-play');
+  const heading = element('heading', { dataset: { en: 'Draft', zh: '初稿' } });
+  const image = element('image', { dataset: { altEn: 'Chart', altZh: '图表' } });
+  const language = element('language');
   const slides = Array.from({ length: 6 }, (_, index) => element(`slide-${index}`, { dataset: { tourSlide: String(index) }, hidden: index !== 0 }));
   const dots = Array.from({ length: 6 }, (_, index) => element(`dot-${index}`, { dataset: { tourGo: String(index) } }));
   function select(selector) {
+    if (selector === '[data-en]') return [heading];
+    if (selector === '[data-alt-en]') return [image];
+    if (selector === '[data-language-toggle]') return [language];
     if (selector === '[data-tour-slide]') return slides;
     if (selector === '[data-tour-go]') return dots;
     if (selector === 'button') return [previous, next, close, reopen, ...dots];
@@ -89,13 +98,17 @@ function fixture({ hostname = 'localhost', search = '', lang = 'en', hovering = 
   const location = { hostname, search, href: `https://${hostname}/research-demo.html${search}` };
   const browser = element('window');
   Object.assign(browser, { document, location, matchMedia: () => ({ matches: true }) });
-  runInNewContext(tourController(), {
-    document, location, window: browser, URLSearchParams, Event,
+  const clock = {
     setTimeout(fn, delay) { const id = ++timerId; timers.set(id, { fn, at: now + delay }); return id; },
     clearTimeout(id) { timers.delete(id); },
-  }, { filename: 'research-demo.html#research-tour-script', timeout: 1000 });
+  };
+  if (website) {
+    Object.assign(browser, clock, { matchMedia: query => ({ matches: query.includes('reduced-motion') ? reduced : true }) });
+    initializeProjectTour(document, browser);
+  } else runInNewContext(tourController(), { document, location, window: browser, URLSearchParams, Event, ...clock },
+    { filename: 'research-demo.html#research-tour-script', timeout: 1000 });
   if (autoOpen) advance(1000);
-  return { document, browser, initialFocus, dialog, viewport, previous, next, close, reopen, counter, slides, dots, timers, advance };
+  return { document, browser, initialFocus, dialog, viewport, previous, next, close, reopen, counter, slides, dots, timers, advance, choose, play, heading, image, language };
 }
 
 function assertSlide(ui, index) {
@@ -104,6 +117,80 @@ function assertSlide(ui, index) {
   assert.match(ui.counter.textContent, new RegExp(`(?:^|\\D)${index + 1}\\s*(?:/|of|／|共)\\s*6(?:\\D|$)`));
   assert.deepEqual(ui.dots.map(dot => ['step', 'true'].includes(dot.getAttribute('aria-current')) || dot.getAttribute('aria-pressed') === 'true'), ui.dots.map((_, current) => current === index));
 }
+
+test('the website opens before project selection and stays closed until explicitly replayed', () => {
+  const ui = fixture({ website: true, autoOpen: false });
+  assert.ok(ui.dialog.open);
+  assertSlide(ui, 0);
+  ui.advance(3000); assertSlide(ui, 1);
+  ui.choose.click();
+  assert.equal(ui.dialog.open, false);
+  ui.document.dispatch('visibilitychange');
+  ui.browser.dispatch('pageshow', {persisted:true});
+  ui.advance(10000);
+  assert.equal(ui.dialog.showCount, 1);
+  assert.equal(ui.timers.size, 0);
+  ui.reopen.click(); assertSlide(ui, 0);
+  assert.equal(ui.dialog.showCount, 2);
+  ui.dialog.escape();
+  assert.equal(ui.dialog.open, false);
+  assert.equal(ui.timers.size, 0);
+  ui.reopen.click();
+  ui.close.click();
+  assert.equal(ui.dialog.open, false);
+});
+
+test('the backdrop does not pause the website tour and explicit Play works under the pointer', () => {
+  const ui = fixture({ website:true, autoOpen:false });
+  ui.dialog.dispatch('pointerenter', {pointerType:'mouse', clientX:3, clientY:4});
+  ui.advance(3000); assertSlide(ui, 1);
+  ui.dialog.dispatch('pointermove', {pointerType:'mouse', clientX:100, clientY:120});
+  ui.advance(3000); assertSlide(ui, 1);
+  ui.play.click();
+  ui.play.click();
+  ui.advance(3000); assertSlide(ui, 2);
+  ui.dialog.dispatch('pointerleave', {pointerType:'mouse'});
+  ui.dialog.dispatch('pointerenter', {pointerType:'mouse', clientX:100, clientY:120});
+  ui.advance(3000); assertSlide(ui, 2);
+});
+
+test('website slides loop and respect hover, hidden tabs, keyboard focus and manual pause', () => {
+  const ui = fixture({ website:true, autoOpen:false });
+  ui.advance(15000); assertSlide(ui, 5);
+  ui.advance(3000); assertSlide(ui, 0);
+  ui.dialog.dispatch('pointerenter', {pointerType:'mouse', clientX:100, clientY:120});
+  ui.advance(6000); assertSlide(ui, 0);
+  ui.slides[0].dispatch('focusin');
+  ui.dialog.dispatch('pointerleave', {pointerType:'mouse'});
+  ui.advance(6000); assertSlide(ui, 0);
+  ui.slides[0].dispatch('focusout');
+  ui.document.hidden = true; ui.document.dispatch('visibilitychange');
+  ui.advance(6000); assertSlide(ui, 0);
+  ui.document.hidden = false; ui.document.dispatch('visibilitychange');
+  ui.advance(3000); assertSlide(ui, 1);
+  ui.play.click();
+  ui.advance(6000); assertSlide(ui, 1);
+  ui.play.click();
+  ui.advance(3000); assertSlide(ui, 2);
+});
+
+test('website language, manual navigation and reduced motion work together', () => {
+  const ui = fixture({ website:true, reduced:true, lang:'zh-CN' });
+  ui.advance(8000); assertSlide(ui, 0);
+  assert.equal(ui.heading.textContent, '初稿');
+  assert.equal(ui.image.alt, '图表');
+  ui.next.click(); assertSlide(ui, 1);
+  ui.previous.click(); assertSlide(ui, 0);
+  ui.dots[5].click(); assertSlide(ui, 5);
+  ui.document.documentElement.lang = 'en';
+  ui.language.click();
+  assert.equal(ui.heading.textContent, 'Draft');
+  assert.equal(ui.image.alt, 'Chart');
+  assertSlide(ui, 5);
+  ui.dialog.dispatch('keydown', {key:'ArrowLeft'}); assertSlide(ui, 4);
+  ui.dialog.dispatch('keydown', {key:'ArrowRight'}); assertSlide(ui, 5);
+  ui.next.click(); assertSlide(ui, 0);
+});
 
 test('the standalone document includes six slides and six direct navigation buttons', () => {
   tourController();

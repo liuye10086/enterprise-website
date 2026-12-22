@@ -244,7 +244,7 @@ server {
 
 ## 6. 上线验证与限制
 
-- 在未登录、已登录和会话过期状态分别检查 `/intelligent`。Research 和 Prediction 一次点击即可进入各自站点，不弹出登录窗口，不消耗试用。即使官网会话查询失败，链接也可使用。
+- 在未登录、已登录和会话过期状态分别检查 `/intelligent`。确认先出现六页双语介绍，点击「选择项目」或关闭后，Research 和 Prediction 一次点击即可进入各自站点，不弹出登录窗口，不消耗试用。即使官网会话查询失败，链接也可使用。
 - 旧地址 `/research-platform`、`/prediction-platform` 及其尾斜线、`index.html` 形式应分别返回 302，目标为 `https://research.arvivatherap.com/` 和 `https://thesis.arvivatherap.com/`。不得透传可控跳转目标。
 - 同源 JSON POST 请求 `/api/products/module-01/enter` 和 `/api/products/module-02/enter` 无需 Cookie，应返回 200 和对应产品地址。检查跨站请求仍被拒绝，未登录访问 `/api/profile` 仍返回 401。
 - 实测账号时验证验证码收信、首次注册、登录后停留当前页、个人资料权限和退出后的会话撤销。

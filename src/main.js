@@ -3,6 +3,7 @@ import { initializeLiveAccess } from './access-live.js';
 import { mode } from './runtime-config.js';
 import { initializeLanguage } from './i18n.js';
 import { initializeModuleHighlight } from './module-highlight.js';
+import { initializeProjectTour } from './project-tour.js';
 import { initializeCheckout } from './checkout.js';
 import { initializeProfile } from './profile.js';
 import { getProductDestination } from './access-state.js';
@@ -100,7 +101,10 @@ function initialize() {
   const profile = initializeProfile({mode});
   (mode === 'live' ? initializeLiveAccess : initializeAccess)(()=>setMenu(false), profile);
   initializeCarousel();
-  initializeModuleHighlight();
+  const tour = initializeProjectTour();
+  // Keep the full three-second deep-link highlight visible after the modal closes.
+  if (tour?.open) tour.addEventListener('close', () => initializeModuleHighlight(), { once: true });
+  else initializeModuleHighlight();
   initializeCheckout();
 
   const videos = [...document.querySelectorAll('video')];

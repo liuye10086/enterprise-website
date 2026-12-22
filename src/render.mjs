@@ -6,6 +6,7 @@ import { SITE_ZH } from './locale-site-zh.mjs';
 import { DRUG_DESIGN_COPY as designCopy } from './drug-design-copy.mjs';
 import { renderCheckoutPage } from './checkout-view.mjs';
 import { renderProfilePage, renderProfilePrompt } from './profile-view.mjs';
+import { renderProjectTour } from './project-tour-view.mjs';
 
 const navigation = SECTIONS.map(section => [section.key === 'news' ? copy.newsTitle : section.label, section.path]);
 const img = (name, alt, className = '', loading = 'lazy') => `<img src="/assets/images/${e(name)}" alt="${e(alt)}" class="${className}" loading="${loading}" decoding="async">`;
@@ -127,7 +128,7 @@ export async function renderPages({articles}) {
   const pages = new Map([
     [ROUTES.home,shell('Home Page',ROUTES.home,home(sorted))],
     [ROUTES.about,shell('About Us',ROUTES.about,about(),copy.descriptions.about)],
-    [ROUTES.intelligent,shell('Super Intelligent Medicine',ROUTES.intelligent,medicineModules(),copy.descriptions.intelligent,'','platforms')],
+    [ROUTES.intelligent,shell('Super Intelligent Medicine',ROUTES.intelligent,medicineModules(await renderProjectTour(languageToggle())),copy.descriptions.intelligent,'<link rel="stylesheet" href="/project-tour.css">','platforms')],
     [ROUTES.drugDesign,shell('Innovative Drug Design',ROUTES.drugDesign,drugDesign(),designCopy.description)],
     [ROUTES.investors,shell('Investor Zone',ROUTES.investors,investors(),copy.descriptions.investors)],
     [ROUTES.news,shell(copy.newsTitle,ROUTES.news,`<section class="news-banner"><h2>${e(copy.newsTitle)}</h2></section><section class="section news-list">${sorted.map(newsCard).join('')}</section>`,copy.descriptions.news)],

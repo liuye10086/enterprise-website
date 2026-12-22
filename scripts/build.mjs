@@ -19,18 +19,19 @@ export async function build() {
     await writeFile(target,html,'utf8');
     owned.push(relative);
   }
-  for (const name of ['prediction-demo.html','styles.css','brand-theme.css','checkout.css','profile.css','profile.js','account-menu.css','account-menu.js','locale-profile-zh.mjs','main.js','access.js','access-state.js','access-live.js','account-trigger.js','module-highlight.js','checkout.js','runtime-config.js','i18n.js','locale-site-zh.mjs','locale-access-zh.mjs','locale-articles-zh.mjs','locale-drug-design-zh.mjs','locale-checkout-zh.mjs']) {
+  for (const name of ['prediction-demo.html','styles.css','brand-theme.css','project-tour.css','project-tour.js','checkout.css','profile.css','profile.js','account-menu.css','account-menu.js','locale-profile-zh.mjs','main.js','access.js','access-state.js','access-live.js','account-trigger.js','module-highlight.js','checkout.js','runtime-config.js','i18n.js','locale-site-zh.mjs','locale-access-zh.mjs','locale-articles-zh.mjs','locale-drug-design-zh.mjs','locale-checkout-zh.mjs']) {
     const text = await readFile(path.join(root,'src',name),'utf8');
     texts.push(text);
     await writeFile(await outputPath(dist,name),text,'utf8');
     owned.push(name);
   }
-  const assets = new Set(texts.join('\n').match(/\/assets\/(?:images|videos)\/[a-zA-Z0-9._/-]+/g) || []);
+  const assets = new Set(texts.join('\n').match(/\/assets\/(?:images|videos|research)\/[a-zA-Z0-9._/-]+/g) || []);
   for (const asset of assets) {
     const relative = asset.slice('/assets/'.length);
     if (relative.split('/').includes('..')) throw new Error(`Unsafe asset path: ${asset}`);
     const target = await outputPath(dist,`assets/${relative}`);
-    await copyFile(path.join(backupRoot,relative),target);
+    const source = relative.startsWith('research/') ? path.join(root,'src','assets') : backupRoot;
+    await copyFile(path.join(source,relative),target);
     owned.push(`assets/${relative}`);
   }
   await writeFile(await outputPath(dist,'robots.txt'),'User-agent: *\nAllow: /\n','utf8');

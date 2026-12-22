@@ -9,9 +9,33 @@ const articleIds = ['3099692','7224','7114','7062','7050'];
 const articleRoutes = ['recruitment-join-us-to-redefine-medicine','glp-1-the-key-behind-weight-loss','gut-microbiota-and-feeding-behavior','alzheimers-disease-pathogenesis','alzheimers-drug-development-pipeline-2025'].map(slug => '/news/'+slug);
 const pageFile = route => path.join(root, route.endsWith('.html') ? route : route + '/index.html');
 
-test('retired product pages and the offline introduction stay out of the web build', async () => {
+test('retired product pages and the standalone introduction URL stay out of the web build', async () => {
   for (const route of ['/prediction-platform', '/research-platform', '/research-access', '/research-entry', '/research-workspace', '/research-demo.html', '/research-introduction.html']) {
     await assert.rejects(access(pageFile(route)), {code: 'ENOENT'}, route);
+  }
+});
+
+test('only the project chooser embeds all six bilingual slides, with just the seven referenced images', async () => {
+  const medicine = await readFile(pageFile('/intelligent'), 'utf8');
+  const dialog = medicine.match(/<dialog[^>]*id="project-tour"[^>]*>[\s\S]*?<\/dialog>/)?.[0];
+  assert.ok(dialog, 'the project chooser needs its introduction dialog');
+  const original = await readFile('docs/research-introduction.html', 'utf8');
+  const slides = original.match(/<section class="tour-slide"[^>]*>[\s\S]*?<\/section>/g);
+  assert.equal(slides.length, 6);
+  for (const slide of slides) assert.ok(dialog.includes(slide.replaceAll('../src/assets/', '/assets/')));
+  assert.equal((dialog.match(/data-tour-slide\b/g) || []).length, 6);
+  assert.equal((dialog.match(/data-tour-go=/g) || []).length, 6);
+  assert.match(dialog, /data-language-toggle/);
+  assert.match(dialog, /id="tour-choose"/);
+  assert.match(medicine, /id="tour-open"/);
+  assert.doesNotMatch(dialog, /\.\.\/src\/|<script|<iframe|In development/);
+  const files = JSON.parse(await readFile(path.join(root, '.build-manifest.json'), 'utf8'));
+  const images = [...dialog.matchAll(/src="\/(assets\/research\/[^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(images).size, 7);
+  assert.deepEqual(files.filter(file => file.startsWith('assets/research/')), images.sort());
+  for (const image of images) assert.deepEqual(await readFile(path.join(root, image)), await readFile(path.join('src', image)));
+  for (const file of files.filter(file => file.endsWith('.html') && file !== 'intelligent/index.html')) {
+    assert.doesNotMatch(await readFile(path.join(root, file), 'utf8'), /project-tour|data-tour-slide|assets\/research\//, file);
   }
 });
 

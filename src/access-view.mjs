@@ -43,9 +43,10 @@ function medicineModule(product) {
   </article>`;
 }
 
-export function medicineModules() {
-  return `<section class="medicine-page"><h1 class="sr-only">Super Intelligent Medicine</h1>
+export function medicineModules(tour = '') {
+  return `<section class="medicine-page"><h1 class="sr-only" id="project-heading" tabindex="-1">Super Intelligent Medicine</h1>
     <div class="medicine-modules">${PRODUCTS.map(medicineModule).join('')}</div>
+    ${tour}
     <div class="demo-notice" data-demo-notice hidden><span class="demo-badge">INTERACTIVE PREVIEW</span><p>Local sign-in preview. No email is sent.</p></div>
     <p class="storage-note" data-storage-note hidden></p>
   </section>`;
