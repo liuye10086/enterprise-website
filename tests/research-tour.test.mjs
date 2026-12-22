@@ -184,7 +184,7 @@ test('website language, manual navigation and reduced motion work together', () 
   ui.previous.click(); assertSlide(ui, 0);
   ui.dots[5].click(); assertSlide(ui, 5);
   ui.document.documentElement.lang = 'en';
-  ui.language.click();
+  ui.document.dispatch('arviva-language-change');
   assert.equal(ui.heading.textContent, 'Draft');
   assert.equal(ui.image.alt, 'Chart');
   assertSlide(ui, 5);

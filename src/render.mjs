@@ -4,9 +4,9 @@ import { SECTIONS, ROUTES, ARTICLE_ROUTES } from './routes.mjs';
 import { SITE_COPY as copy } from './site-copy.mjs';
 import { SITE_ZH } from './locale-site-zh.mjs';
 import { DRUG_DESIGN_COPY as designCopy } from './drug-design-copy.mjs';
-import { renderCheckoutPage } from './checkout-view.mjs';
 import { renderProfilePage, renderProfilePrompt } from './profile-view.mjs';
 import { renderProjectTour } from './project-tour-view.mjs';
+import { withInitialLanguage } from './initial-language.mjs';
 
 const navigation = SECTIONS.map(section => [section.key === 'news' ? copy.newsTitle : section.label, section.path]);
 const img = (name, alt, className = '', loading = 'lazy') => `<img src="/assets/images/${e(name)}" alt="${e(alt)}" class="${className}" loading="${loading}" decoding="async">`;
@@ -15,19 +15,11 @@ const link = (label, href) => `<a class="text-link" href="${href}">${label} ${ar
 const lines = text => text.map(e).join('<br>');
 
 function languageToggle() {
-  return `<button class="language-toggle" type="button" role="switch" aria-checked="false" aria-label="Use Simplified Chinese" data-language-toggle><span class="language-toggle-labels" translate="no" aria-hidden="true"><span>EN</span><span>中</span></span></button>`;
+  return `<button class="language-toggle" type="button" role="switch" aria-checked="false" aria-label="Use Simplified Chinese" data-language-toggle><span class="language-toggle-labels" translate="no" aria-hidden="true"><span>EN</span><span>ZH</span></span></button>`;
 }
 
 function accountMenu() {
   return `<div class="account-menu-root" data-account-menu-root><button class="login-trigger" type="button" data-login-open data-account-trigger aria-label="Log in" title="Log in" aria-haspopup="dialog" aria-controls="login-dialog" aria-expanded="false"><svg data-account-icon viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg><span data-account-initial translate="no" aria-hidden="true" hidden></span><span class="sr-only" data-login-label>Log in</span></button><div class="account-menu" id="account-menu" role="menu" aria-label="Account menu" data-account-menu hidden><a class="account-menu-action" href="/profile" role="menuitem" data-account-profile>Personal profile</a><button class="account-menu-action" type="button" role="menuitem" data-account-logout>Log out</button><p class="account-menu-status" data-account-status role="status" aria-live="polite" hidden></p></div></div>`;
-}
-
-function checkoutHeader() {
-  return `<a class="skip-link" href="#main-content">Skip to content</a><header class="checkout-header"><div class="checkout-header-inner">
-    <a class="checkout-brand" href="https://thesis.arvivatherap.com/" data-checkout-return><img src="/assets/images/33300796.jpg" alt="" width="34" height="48"><span><strong translate="no">Arviva</strong><span data-checkout-product>Prediction Platform</span></span></a>
-    <div class="checkout-header-actions"><span class="checkout-header-context">Plans &amp; payment</span>${languageToggle()}${accountMenu()}</div>
-    ${renderAccessAnnouncement()}
-  </div></header>`;
 }
 
 function header(active, showCompanyName) {
@@ -48,10 +40,9 @@ function footer() {
 }
 
 function shell(title, active, body, description=copy.description, extraHead='', layout='site') {
-  const isCheckout = layout === 'checkout';
   const isHome = active === ROUTES.home;
   const theme = '<link rel="stylesheet" href="/brand-theme.css"><link rel="stylesheet" href="/profile.css"><link rel="stylesheet" href="/account-menu.css">' + extraHead + (isHome ? '<link rel="preload" as="image" href="/assets/images/ai-biomed-hero-v1.png">' : '');
-  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(title)} | Arviva Therapeutics</title><meta name="description" content="${e(description)}"><link rel="icon" href="/assets/images/33300796.jpg"><link rel="stylesheet" href="/styles.css">${theme}<script type="module" src="/main.js"></script></head><body id="top" class="brand-theme${isHome ? ' home-page' : ''}${isCheckout ? ' checkout-shell' : ''}">${isCheckout ? checkoutHeader() : header(active, layout !== 'platforms')}<main id="main-content" class="${isCheckout ? 'checkout-main' : 'wrap'}">${body}</main>${isCheckout ? '<footer class="checkout-footer"><span>Arviva Therapeutics</span><span>Checkout preview</span></footer>' : footer()}${renderAccessDialogs()}${renderProfilePrompt()}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(title)} | Arviva Therapeutics</title><meta name="description" content="${e(description)}"><link rel="icon" href="/assets/images/33300796.jpg"><link rel="stylesheet" href="/styles.css">${theme}<script type="module" src="/main.js"></script></head><body id="top" class="brand-theme${isHome ? ' home-page' : ''}">${header(active, layout !== 'platforms')}<main id="main-content" class="wrap">${body}</main>${footer()}${renderAccessDialogs()}${renderProfilePrompt()}</body></html>`;
 }
 
 function carousel() {
@@ -133,12 +124,12 @@ export async function renderPages({articles}) {
     [ROUTES.investors,shell('Investor Zone',ROUTES.investors,investors(),copy.descriptions.investors)],
     [ROUTES.news,shell(copy.newsTitle,ROUTES.news,`<section class="news-banner"><h2>${e(copy.newsTitle)}</h2></section><section class="section news-list">${sorted.map(newsCard).join('')}</section>`,copy.descriptions.news)],
     [ROUTES.contact,shell('Contact Us',ROUTES.contact,`<section class="section contact-page"><h2 class="section-heading">${e(copy.contactTitle)}</h2><div class="contact-grid">${contactDetails()}${contactForm('contact')}</div></section>`,copy.descriptions.contact)]]);
-  pages.set('/plans', shell('Plans & payment', ROUTES.intelligent, renderCheckoutPage(), 'Preview monthly plans and payment options for Arviva Therapeutics platforms.', '<link rel="stylesheet" href="/checkout.css"><meta name="robots" content="noindex">', 'checkout'));
   pages.set('/profile', shell('Personal profile', '', renderProfilePage(), 'View and update your personal profile.', '<meta name="robots" content="noindex">'));
   for (const article of sorted) {
     pages.set(article.href,shell(article.title,ROUTES.news,`<article class="article-page"><a class="article-back" href="${ROUTES.news}">← ${e(copy.newsTitle)}</a><h2 class="article-title">${e(article.title)}</h2>${renderArticleBody(article)}<div class="article-end">${link('All news',ROUTES.news)}</div></article>`,article.excerpt));
   }
   pages.set('/',pages.get(ROUTES.home));
   pages.set('/404.html',shell('Page not found','',`<section class="development-page"><p class="eyebrow">404</p><h2>Page not found</h2><a class="primary-button" href="${ROUTES.home}">Back to home →</a></section>`));
+  for (const [route, html] of pages) pages.set(route, withInitialLanguage(html));
   return pages;
 }

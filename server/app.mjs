@@ -2,7 +2,7 @@ import path from 'node:path';
 import {isIP} from 'node:net';
 import {createStaticServer} from '../scripts/server.mjs';
 import {PRODUCTS, getProductDestination, getProductProductionUrl} from '../src/access-state.js';
-import {retiredResearchRedirect} from '../src/routes.mjs';
+import {retiredPageRedirect} from '../src/routes.mjs';
 
 const COOKIE='arviva_session';
 const SESSION_SECONDS=7*24*60*60;
@@ -50,9 +50,10 @@ export function createApp({config,auth,mailer,sms={ready:false,development:false
       : getProductProductionUrl(product.id);
     res.writeHead(302,{Location:destination});res.end();return true;
   };
-  const server=createStaticServer({root,beforeFile:(req,res,{realRoot,realFile,search})=>{
+  const predictionTarget = config.production === false ? '/prediction-demo.html' : getProductProductionUrl('module-02') + '/';
+  const server=createStaticServer({root,predictionTarget,beforeFile:(req,res,{realRoot,realFile,search})=>{
     const resolved='/'+path.relative(realRoot,realFile).split(path.sep).join('/').toLowerCase();
-    const retired = retiredResearchRedirect(resolved, search);
+    const retired = retiredPageRedirect(resolved, search, predictionTarget);
     if (retired) { res.writeHead(302, {Location: retired, 'Cache-Control': 'no-store'}); res.end(); return true; }
     const product=PRODUCTS.find(item=>resolved.startsWith(item.url+'/'));
     return product?redirectProduct(req,res,product):false;

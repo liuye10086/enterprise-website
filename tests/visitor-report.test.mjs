@@ -94,7 +94,8 @@ test('initialization and multiple pages require separate loads, same IP and brow
     line({ ip: '192.0.2.2' }) + session('02', '/', { ip: '192.0.2.3' }) +
     line({ ip: '192.0.2.4', agent: browser + ' mobile' }) +
     session('04', '/', { ip: '192.0.2.4', agent: browser + ' different' }) +
-    session('03', '/api/auth', { ip: '192.0.2.4', agent: browser + ' mobile' }));
+    session('03', '/api/auth', { ip: '192.0.2.4', agent: browser + ' mobile' }) +
+    session('04', '/plans?product=module-02', { ip: '192.0.2.4', agent: browser + ' mobile' }));
   await writeFile(log + '.1', line({ time: '01/Jan/2026:12:00:10 +0800' }));
   const lookup = ip => ip.endsWith('.4') ? null : { region: '美国 · California', network: 'Example Network' };
   const day = await collectVisits(log, now, lookup);

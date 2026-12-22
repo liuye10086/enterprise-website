@@ -1,10 +1,9 @@
 import { initializeAccess } from './access.js';
 import { initializeLiveAccess } from './access-live.js';
 import { mode } from './runtime-config.js';
-import { initializeLanguage } from './i18n.js';
+import { initializeLanguage, translateText } from './i18n.js';
 import { initializeModuleHighlight } from './module-highlight.js';
 import { initializeProjectTour } from './project-tour.js';
-import { initializeCheckout } from './checkout.js';
 import { initializeProfile } from './profile.js';
 import { getProductDestination } from './access-state.js';
 export { initializeModuleHighlight } from './module-highlight.js';
@@ -22,6 +21,43 @@ export function createEmailDraft(values) {
   const subject = fields.subject.replace(/[\r\n]+/g,' ');
   const body = `Name: ${fields.name}\nEmail: ${fields.email}\n\n${fields.message}`;
   return `mailto:BD@arvivatherap.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function validationMessage(field, locale) {
+  const { validity } = field;
+  const zh = locale === 'zh-CN';
+  if (validity.valueMissing) return zh ? '请填写此字段。' : 'Please fill out this field.';
+  if (validity.typeMismatch && field.type === 'email') return translateText('Please enter a valid email address.', locale);
+  // The language switch already translates the phone and code format hints.
+  if (validity.patternMismatch) return field.title;
+  if (validity.tooLong) return zh ? `最多可输入 ${field.maxLength} 个字符。` : `Use at most ${field.maxLength} characters.`;
+}
+
+export function initializeFormLanguage(root = document) {
+  const localized = new Set();
+  const clear = field => {
+    if (localized.delete(field)) field.setCustomValidity('');
+  };
+  const clearForm = form => {
+    for (const field of localized) if (field.form === form) clear(field);
+  };
+  root.addEventListener('invalid', ({ target }) => {
+    if (target.validity.customError && !localized.has(target)) return;
+    const message = validationMessage(target, root.documentElement.lang);
+    if (!message) return;
+    target.setCustomValidity(message);
+    localized.add(target);
+  }, true);
+  for (const type of ['input', 'change']) root.addEventListener(type, ({ target }) => clear(target), true);
+  root.addEventListener('arviva-language-change', () => localized.forEach(clear));
+  root.addEventListener('reset', ({ target }) => clearForm(target), true);
+  // Scripted values can change without input events. Clear before the browser
+  // validates a submit or the sign-in handler calls reportValidity().
+  root.addEventListener('click', ({ target }) => {
+    if (!localized.size) return;
+    const form = target.closest?.('button')?.form;
+    if (form) clearForm(form);
+  }, true);
 }
 
 export function initializeNavigation(root = document, desktop = window.matchMedia('(min-width: 1181px)')) {
@@ -96,6 +132,7 @@ export function initializeCarousel(root = document, browser = root.defaultView) 
 function initialize() {
   initializeProductLinks();
   initializeLanguage();
+  initializeFormLanguage();
   const setMenu = initializeNavigation();
   document.querySelector('[data-language-toggle]')?.addEventListener('click',()=>setMenu(false));
   const profile = initializeProfile({mode});
@@ -105,7 +142,6 @@ function initialize() {
   // Keep the full three-second deep-link highlight visible after the modal closes.
   if (tour?.open) tour.addEventListener('close', () => initializeModuleHighlight(), { once: true });
   else initializeModuleHighlight();
-  initializeCheckout();
 
   const videos = [...document.querySelectorAll('video')];
   videos.forEach(video=>video.addEventListener('play',()=>videos.forEach(other=>{if(other!==video) other.pause();})));

@@ -1,12 +1,12 @@
 import http from 'node:http';
 import {open, realpath, stat} from 'node:fs/promises';
 import path from 'node:path';
-import {publicRedirect, retiredResearchRedirect} from '../src/routes.mjs';
+import {publicRedirect, retiredPageRedirect} from '../src/routes.mjs';
 
 const mime = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff2': 'font/woff2', '.pdf': 'application/pdf'};
 const within = (root, file) => { const relative = path.relative(root, file); return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative)); };
 
-export function createStaticServer({root, beforeRequest, beforeFile}) {
+export function createStaticServer({root, beforeRequest, beforeFile, predictionTarget}) {
   const absoluteRoot = path.resolve(root);
   return http.createServer(async (req, res) => {
     const reply = (status, message, headers = {}) => {
@@ -27,7 +27,7 @@ export function createStaticServer({root, beforeRequest, beforeFile}) {
       const normalized = path.posix.normalize(pathname);
       // The live app handles this route before static serving. Preview stays local.
       const product = /^\/prediction-platform(?:\/index\.html|\/)?$/i.test(normalized)
-        ? '/prediction-demo.html' : retiredResearchRedirect(normalized, search);
+        ? '/prediction-demo.html' : retiredPageRedirect(normalized, search, predictionTarget);
       if (product) return reply(302, 'Found', {Location: product, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'});
       const redirect = publicRedirect(pathname);
       if (redirect) {

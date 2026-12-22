@@ -2,12 +2,11 @@ import { SITE_ZH } from './locale-site-zh.mjs';
 import { ACCESS_ZH, ACCESS_PATTERNS } from './locale-access-zh.mjs';
 import { ARTICLES_ZH } from './locale-articles-zh.mjs';
 import { DRUG_DESIGN_ZH } from './locale-drug-design-zh.mjs';
-import { CHECKOUT_ZH } from './locale-checkout-zh.mjs';
 import { PROFILE_ZH } from './locale-profile-zh.mjs';
 
 export const LANGUAGE_KEY = 'arviva.language';
 const normalize = value => String(value).replace(/\s+/g, ' ').trim();
-const chinese = new Map(Object.entries({ ...SITE_ZH, ...ACCESS_ZH, ...ARTICLES_ZH, ...DRUG_DESIGN_ZH, ...CHECKOUT_ZH, ...PROFILE_ZH }).map(([key, value]) => [normalize(key), value]));
+const chinese = new Map(Object.entries({ ...SITE_ZH, ...ACCESS_ZH, ...ARTICLES_ZH, ...DRUG_DESIGN_ZH, ...PROFILE_ZH }).map(([key, value]) => [normalize(key), value]));
 const supportedLocale = value => value === 'zh-CN' ? 'zh-CN' : 'en';
 
 export function readPreferredLocale(storage) {
@@ -45,8 +44,7 @@ export function translateText(value, locale) {
 
 // Keep original text separate from its translation. A later application update
 // becomes the new source; translating our own output never loses the English.
-export function createTranslationCache(translate = translateText) {
-  const owners = new WeakMap();
+export function createTranslationCache(translate = translateText, owners = new WeakMap()) {
   return (owner, field, current, locale) => {
     let fields = owners.get(owner);
     if (!fields) { fields = new Map(); owners.set(owner, fields); }
@@ -58,48 +56,70 @@ export function createTranslationCache(translate = translateText) {
   };
 }
 
-export function initializeLanguage(root = document) {
-  let storage;
-  try { storage = root.defaultView.localStorage; } catch { /* Private browsing may block storage. */ }
-  let locale = readPreferredLocale(storage);
-  const resolve = createTranslationCache();
+// Also embedded in the static pages for the first paint. Keep this walker
+// independent of module state so both passes handle exactly the same fields.
+export function applyDocumentLanguage(root, locale, resolve, attributes) {
   const excluded = 'script,style,noscript,input,textarea,code,pre,[translate="no"],[data-no-translate]';
-  const attributes = ['aria-label', 'aria-roledescription', 'title', 'alt', 'placeholder'];
-  const toggles = [...root.querySelectorAll('[data-language-toggle]')];
-  let observer;
+  if (root.documentElement.lang !== locale) root.documentElement.lang = locale;
+  const walker = root.createTreeWalker(root.documentElement, 4); // SHOW_TEXT
+  let node;
+  while ((node = walker.nextNode())) {
+    if (node.parentElement?.closest(excluded)) continue;
+    const value = resolve(node, 'text', node.nodeValue, locale);
+    if (node.nodeValue !== value) node.nodeValue = value;
+  }
+  for (const element of root.querySelectorAll('[aria-label],[aria-roledescription],[title],[alt],[placeholder],meta[name="description"]')) {
+    if (element.closest('[translate="no"],[data-no-translate]')) continue;
+    const names = element.matches('meta[name="description"]') ? ['content'] : attributes;
+    for (const name of names) {
+      const current = element.getAttribute(name);
+      if (current === null) continue;
+      const value = resolve(element, name, current, locale);
+      if (current !== value) element.setAttribute(name, value);
+    }
+  }
+  for (const element of root.querySelectorAll('h2[lang]')) element.lang = locale;
+  for (const toggle of root.querySelectorAll('[data-language-toggle]')) toggle.setAttribute('aria-checked', String(locale === 'zh-CN'));
+}
 
+export const translatedAttributes = ['aria-label', 'aria-roledescription', 'title', 'alt', 'placeholder'];
+
+export function initializeLanguage(root = document) {
+  const browser = root.defaultView;
+  let storage;
+  try { storage = browser.localStorage; } catch { /* Private browsing may block storage. */ }
+  let locale = readPreferredLocale(storage);
+  const resolve = createTranslationCache(translateText, root.arvivaInitialText);
+  delete root.arvivaInitialText;
+  const toggles = [...root.querySelectorAll('[data-language-toggle]')];
   const apply = () => {
-    observer?.disconnect();
-    root.documentElement.lang = locale;
-    const walker = root.createTreeWalker(root.documentElement, 4); // SHOW_TEXT
-    let node;
-    while ((node = walker.nextNode())) {
-      if (node.parentElement?.closest(excluded)) continue;
-      const value = resolve(node, 'text', node.nodeValue, locale);
-      if (node.nodeValue !== value) node.nodeValue = value;
-    }
-    for (const element of root.querySelectorAll('[aria-label],[aria-roledescription],[title],[alt],[placeholder],meta[name="description"]')) {
-      if (element.closest('[translate="no"],[data-no-translate]')) continue;
-      const names = element.matches('meta[name="description"]') ? ['content'] : attributes;
-      for (const name of names) {
-        const current = element.getAttribute(name);
-        if (current === null) continue;
-        const value = resolve(element, name, current, locale);
-        if (current !== value) element.setAttribute(name, value);
-      }
-    }
-    for (const element of root.querySelectorAll('h2[lang]')) element.lang = locale;
-    toggles.forEach(toggle => toggle.setAttribute('aria-checked', String(locale === 'zh-CN')));
-    observer?.observe(root.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: [...attributes, 'content'] });
+    observer.disconnect();
+    applyDocumentLanguage(root, locale, resolve, translatedAttributes);
+    observer.observe(root.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: [...translatedAttributes, 'content'] });
   };
-  const setLocale = value => {
+  const observer = new browser.MutationObserver(apply);
+  const setLocale = (value, persist = true) => {
     locale = supportedLocale(value);
-    writePreferredLocale(storage, locale);
+    if (persist) writePreferredLocale(storage, locale);
     apply();
+    root.dispatchEvent?.(new Event('arviva-language-change'));
   };
-  toggles.forEach(toggle => toggle.addEventListener('click', () => setLocale(locale === 'en' ? 'zh-CN' : 'en')));
+  const sync = () => {
+    const saved = readPreferredLocale(storage);
+    if (saved !== locale) setLocale(saved, false);
+  };
+  const onShow = event => { if (event.persisted) sync(); };
+  const onStorage = event => { if (event.key === LANGUAGE_KEY || event.key === null) sync(); };
+  const onClick = () => setLocale(locale === 'en' ? 'zh-CN' : 'en');
+  toggles.forEach(toggle => toggle.addEventListener('click', onClick));
+  browser.addEventListener('pageshow', onShow);
+  browser.addEventListener('storage', onStorage);
   apply();
-  observer = new root.defaultView.MutationObserver(apply);
-  observer.observe(root.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: [...attributes, 'content'] });
-  return { get locale() { return locale; }, setLocale, disconnect: () => observer.disconnect() };
+  function disconnect() {
+    observer.disconnect();
+    toggles.forEach(toggle => toggle.removeEventListener?.('click', onClick));
+    browser.removeEventListener('pageshow', onShow);
+    browser.removeEventListener('storage', onStorage);
+  }
+  return { get locale() { return locale; }, setLocale, disconnect };
 }

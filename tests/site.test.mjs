@@ -10,8 +10,11 @@ const articleRoutes = ['recruitment-join-us-to-redefine-medicine','glp-1-the-key
 const pageFile = route => path.join(root, route.endsWith('.html') ? route : route + '/index.html');
 
 test('retired product pages and the standalone introduction URL stay out of the web build', async () => {
-  for (const route of ['/prediction-platform', '/research-platform', '/research-access', '/research-entry', '/research-workspace', '/research-demo.html', '/research-introduction.html']) {
+  for (const route of ['/plans', '/prediction-platform', '/research-platform', '/research-access', '/research-entry', '/research-workspace', '/research-demo.html', '/research-introduction.html']) {
     await assert.rejects(access(pageFile(route)), {code: 'ENOENT'}, route);
+  }
+  for (const file of ['checkout.css', 'checkout.js', 'locale-checkout-zh.mjs']) {
+    await assert.rejects(access(path.join(root, file)), {code: 'ENOENT'}, file);
   }
 });
 
@@ -83,6 +86,16 @@ test('all site routes are independently generated with navigation', async () => 
     if (route.startsWith('/news/')) assert.match(html, /href="\/news" aria-current="page"/);
     else if (routes.includes(route)) assert.ok(html.includes(`href="${route}" aria-current="page"`));
   }
+});
+
+test('every page can display the saved language before main.js loads', async () => {
+  for (const route of ['/', '/404.html', '/profile', ...routes, ...articleRoutes]) {
+    const html = await readFile(pageFile(route), 'utf8');
+    assert.ok(html.indexOf('arviva.language') >= 0 && html.indexOf('arviva.language') < html.indexOf('<body'), route);
+    assert.ok(html.includes('data-locale-pending') && html.includes('首页'), route);
+    assert.ok(html.includes('<span>EN</span><span>ZH</span>'), route);
+  }
+  assert.ok((await readFile(pageFile('/prediction-demo.html'), 'utf8')).includes('aria-label="Switch to Chinese">ZH</button>'));
 });
 
 test('home is also available at root and legacy content pages are not generated', async () => {

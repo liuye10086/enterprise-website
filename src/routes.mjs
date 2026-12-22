@@ -43,13 +43,15 @@ export function publicRedirect(pathname) {
 
 const retiredResearchPaths = new Set(['/research-platform', '/research-entry', '/research-access', '/research-workspace']);
 
-export function retiredResearchRedirect(pathname, search) {
+export function retiredPageRedirect(pathname, search, predictionTarget = '/prediction-demo.html') {
   const route = pathname.toLowerCase().replace(/\/index\.html$/, '').replace(/\/$/, '');
   if (retiredResearchPaths.has(route)) return RESEARCH_URL + '/';
   if (route === '/plans') {
     const product = new URLSearchParams(search).get('product');
-    // Unqualified checkout links originally opened the Research plans.
+    // Old bookmarks go to a fixed project home. Never forward the query.
     if (product === null || product === 'module-01') return RESEARCH_URL + '/';
+    if (product === 'module-02') return predictionTarget;
+    return ROUTES.intelligent;
   }
   if (route === '/research-demo.html') {
     return new URLSearchParams(search).get('platform') === 'prediction' ? '/prediction-demo.html' : RESEARCH_URL + '/';

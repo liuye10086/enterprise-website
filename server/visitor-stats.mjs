@@ -13,7 +13,7 @@ const combined = /^(\S+) - \S+ \[(\d{2})\/([A-Z][a-z]{2})\/(\d{4}):(\d{2}:\d{2}:
 const automation = /bot|spider|crawl|headless|preview|monitor|lighthouse|pagespeed|facebookexternalhit|slurp|phantomjs|puppeteer|selenium|playwright|scanner|bingpreview|yandex|python-requests/i;
 
 const site = 'https://arvivatherap.com';
-const pages = new Set([...SECTIONS, ...ARTICLE_ROUTES].map(item => item.path).concat('/profile', '/plans'));
+const pages = new Set([...SECTIONS, ...ARTICLE_ROUTES].map(item => item.path).concat('/profile'));
 
 function record(line, day) {
   const fields = combined.exec(line);

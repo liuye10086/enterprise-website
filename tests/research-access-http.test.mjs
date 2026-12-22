@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../server/app.mjs';
 
-test('retired trial endpoints are unavailable while old page links still open PaperAssist', async () => {
+test('retired trial endpoints are unavailable and old page links open the corresponding project', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'arviva-research-http-'));
   let server;
   try {
@@ -34,9 +34,16 @@ test('retired trial endpoints are unavailable while old page links still open Pa
     }
     const prediction = await fetch(base + '/research-demo.html?platform=prediction', {redirect:'manual'});
     assert.equal(prediction.headers.get('location'), '/prediction-demo.html');
-    const plans = await fetch(base + '/plans?product=module-02', {redirect:'manual'});
-    assert.equal(plans.status, 200);
-    assert.equal(await plans.text(), 'Prediction checkout');
+    for (const path of ['/plans', '/plans/', '/plans/index.html']) {
+      for (const method of ['GET', 'HEAD']) {
+        const response = await fetch(base + path + '?product=module-02&next=https://example.invalid', { method, redirect:'manual' });
+        assert.equal(response.status, 302);
+        assert.equal(response.headers.get('location'), 'https://thesis.arvivatherap.com/');
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+      }
+    }
+    const unknown = await fetch(base + '/plans?product=https://example.invalid', {redirect:'manual'});
+    assert.equal(unknown.headers.get('location'), '/intelligent');
   } finally {
     if (server) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
     await rm(root, { recursive: true, force: true });

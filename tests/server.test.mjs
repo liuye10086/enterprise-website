@@ -79,6 +79,8 @@ test('static preview opens the local Prediction demo from legacy paths without a
     }
   }
   assert.equal((await request('/prediction-platform', {method: 'POST'})).status, 405);
+  assert.equal((await request('/plans?product=module-02')).headers.location, '/prediction-demo.html');
+  assert.equal((await request('/plans?product=module-02', {method: 'POST'})).status, 405);
 });
 
 test('redirects accept only known safe local GET/HEAD paths after request guards', async t => {

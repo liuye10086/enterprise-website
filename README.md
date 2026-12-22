@@ -1,6 +1,6 @@
 # Arviva Therapeutics 官网
 
-根据原官网布局重建的独立网站，页面、图片、视频均从本项目加载。官网使用 Node.js 与 PostgreSQL，支持邮箱验证码与阿里云中国大陆手机号验证码登录。2026-11-01 已迁至正式主域名 [arvivatherap.com/home](https://arvivatherap.com/home)，`www` 跳转到主域名，`new.arvivatherap.com` 的解析、站点和证书续期配置已移除。Research 域名现由 PaperAssist 提供服务，官网支付仍为预览。
+根据原官网布局重建的独立网站，页面、图片、视频均从本项目加载。官网使用 Node.js 与 PostgreSQL，支持邮箱验证码与阿里云中国大陆手机号验证码登录。2026-11-01 已迁至正式主域名 [arvivatherap.com/home](https://arvivatherap.com/home)，`www` 跳转到主域名，`new.arvivatherap.com` 的解析、站点和证书续期配置已移除。Research 域名现由 PaperAssist 提供服务。官网默认显示英文，选择中文后，同一浏览器会在打开新页面时沿用选择。
 
 旧栏目和新闻链接在主域名跳转到对应新地址，例如 `/sy` → `/home`，并保留查询参数。2026-11-01 的迁移、验收和备份情况见[域名迁移记录](docs/domain-migration-20261101.md)。
 
@@ -79,7 +79,9 @@ npm run test:auth
 
 点击 **Research Platform** 会直接打开 [PaperAssist](https://research.arvivatherap.com/)，可在新平台登录。本地预览也使用这一地址。旧 Research 占位页、试用入口和工作台的页面地址会跳转至新平台。旧试用查询及领取接口已下线，官网保留历史数据。
 
-**Prediction Platform** 直接打开 [Prediction 预览站](https://thesis.arvivatherap.com/)，本机预览打开 `/prediction-demo.html`。Prediction 的套餐预览位于 `/plans?product=module-02`。旧的 Research 套餐链接（包括不带参数的 `/plans`）跳转到 PaperAssist。Prediction 子域名使用构建产物 `dist/prediction-demo.html` 作为站点首页。
+**Prediction Platform** 直接打开 [Prediction 预览站](https://thesis.arvivatherap.com/)，本机预览打开 `/prediction-demo.html`。Prediction 子域名使用构建产物 `dist/prediction-demo.html` 作为站点首页。
+
+官网不再提供套餐或支付页面。旧地址 `/plans` 和 `/plans?product=module-01` 跳转到 PaperAssist 首页，`/plans?product=module-02` 跳转到 Prediction 首页。无法识别的项目返回官网项目选择页。跳转不会携带查询参数。
 
 阿里云已于 2026-10-16 添加 `research` 和 `thesis` 两条 A 记录，指向 `47.82.97.195`（TTL 600 秒），两个子域名均已启用 HTTPS。产品站使用新增的独立 Nginx 配置 `arviva-products`；原有 Nginx 文件及链接、`.env` 和 `.env.test` 的发布前后校验结果一致。证书、备份、验证与回滚记录见 [部署说明](docs/postgresql-deployment.md)。未来迁往新服务器时再更换对应记录。
 
@@ -125,7 +127,9 @@ npm run test:auth
 
 企业介绍、首页、平台介绍和合作文案集中维护在 `src/site-copy.mjs`，以 AI 赋能生物医药研发为主线。平台介绍描述研发方向，实际产品功能尚未开放。历史官网备份和五篇新闻正文保持原样；登录和访问状态提示由认证模块管理。
 
-导航提供 English / 简体中文选择，首次访问默认英文，选择保存在浏览器 `arviva.language` 中。`src/i18n.js` 负责无刷新切换与动态提示翻译；`locale-site-zh.mjs`、`locale-access-zh.mjs`、`locale-articles-zh.mjs` 分别维护站点、登录/权限和文章的中文词典。新增英文文案需同步补充词条。URL、表单值、账号与权限状态保持不变，图片内文字和视频音轨保留原素材；禁用 JavaScript 时显示英文。导航中的手机号显示为 `138****8000`，短信登录仍使用中国大陆 +86 号码格式。
+导航通过 `EN / ZH` 切换英文和简体中文。首次访问默认英文，选择保存在当前站点的 `localStorage` 中，键名为 `arviva.language`。`src/initial-language.mjs` 在构建时将当前页所需的译文嵌入 HTML，浏览器在显示正文前应用已选语言。`src/i18n.js` 负责动态提示、页内切换、同站标签页和浏览器后退时的语言同步。新增英文文案需同步补充 `src/locale-*-zh.mjs` 中的对应词条。
+
+语言切换保留 URL、表单值、账号和权限状态。图片内文字和视频音轨保留原素材。禁用 JavaScript 时显示英文。导航中的手机号显示为 `138****8000`，短信登录仍使用中国大陆 +86 号码格式。
 
 联系表单仍会打开访客的邮件应用并生成草稿，需访客确认发送；验证码邮件服务不替代联系表单。目前没有服务端联系表单收件、后台管理或原平台表单服务。
 

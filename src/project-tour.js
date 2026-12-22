@@ -81,7 +81,7 @@ export function initializeProjectTour(root = document, browser = root.defaultVie
     schedule();
   });
   root.addEventListener('visibilitychange', schedule);
-  dialog.querySelector('[data-language-toggle]').addEventListener('click', translate);
+  root.addEventListener('arviva-language-change', translate);
   root.getElementById('tour-close').addEventListener('click', () => dialog.close());
   root.getElementById('tour-choose').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {

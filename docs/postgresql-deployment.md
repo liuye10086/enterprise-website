@@ -257,7 +257,7 @@ sudo -u arviva bash -c 'cd /srv/arviva && npm run build && node --env-file=.env 
 
 本机的 `TEST_DATABASE_URL` 在 `.env` 中。运行 `npm test` 前核对终端继承的同名变量，确保最终连接本地 `arviva_website_test` 专用库。SMTP 配置存在不代表收信已验证；后续更换邮箱服务或新服务器时仍应实际登录验收。
 
-本次仅涉及官网公开入口和旧链接兼容。Prediction 的套餐与支付界面仍为预览，PaperAssist 的权限由其独立服务管理。
+官网已移除套餐和支付预览。验收时确认 `/plans` 和 `/plans?product=module-01` 跳转至 Research 首页，`/plans?product=module-02` 跳转至 Prediction 首页，未知项目跳转到 `/intelligent`。旧套餐脚本和样式应返回 404。项目权限由各自服务管理。
 
 ## 7. 日常更新与备份
 

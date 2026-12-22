@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
+import { readFile } from 'node:fs/promises';
 
 import * as i18n from '../src/i18n.js';
 
@@ -11,7 +13,7 @@ function languageFixture(storage) {
     addEventListener: (event, listener) => events.set(event, listener),
   };
   const root = {
-    defaultView: { localStorage: storage, MutationObserver: class { observe() {} disconnect() {} } },
+    defaultView: Object.assign(new EventTarget(), { localStorage: storage, MutationObserver: class { observe() {} disconnect() {} } }),
     documentElement: { lang: 'en' },
     createTreeWalker: () => ({ nextNode: () => null }),
     querySelectorAll: selector => selector === '[data-language-toggle]' ? [toggle] : [],
@@ -42,6 +44,62 @@ test('language switch still works when preference storage is blocked', () => {
   assert.equal(ui.language.locale, 'zh-CN');
   ui.click();
   assert.equal(ui.language.locale, 'en');
+});
+
+test('history restores and other tabs follow the latest preference without writing it back', () => {
+  let value = 'zh-CN';
+  const ui = languageFixture({ getItem: () => value, setItem: () => assert.fail('unexpected preference write') });
+  const send = (type, fields) => ui.root.defaultView.dispatchEvent(Object.assign(new Event(type), fields));
+  value = 'en';
+  send('pageshow', { persisted: true });
+  assert.equal(ui.language.locale, 'en');
+  assert.equal(ui.attributes.get('aria-checked'), 'false');
+  value = 'zh-CN';
+  send('storage', { key: 'unrelated' });
+  assert.equal(ui.language.locale, 'en');
+  send('storage', { key: i18n.LANGUAGE_KEY });
+  assert.equal(ui.root.documentElement.lang, 'zh-CN');
+  value = null;
+  send('storage', { key: null });
+  assert.equal(ui.language.locale, 'en');
+  ui.language.disconnect();
+  value = 'zh-CN';
+  send('storage', { key: i18n.LANGUAGE_KEY });
+  assert.equal(ui.language.locale, 'en');
+});
+
+test('Chinese renders before the module graph, then the live translator restores exact English', async () => {
+  const html = await readFile('dist/about/index.html', 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+  assert.equal(scripts.length, 1);
+  const stored = { getItem: () => 'zh-CN', setItem() {} };
+  const flags = new Set();
+  const title = { nodeValue: 'About Us | Arviva Therapeutics' };
+  const text = { nodeValue: 'Home Page' };
+  let onParsed;
+  const document = {
+    defaultView: Object.assign(new EventTarget(), { localStorage: stored, MutationObserver: class { observe() {} disconnect() {} } }),
+    documentElement: {
+      lang: 'en', setAttribute: name => flags.add(name),
+      hasAttribute: name => flags.has(name), removeAttribute: name => flags.delete(name),
+    },
+    addEventListener(name, listener) { if (name === 'readystatechange') onParsed = listener; },
+    createTreeWalker() { const nodes = onParsed ? [title, text] : [title]; return { nextNode: () => nodes.shift() }; },
+    querySelectorAll: () => [],
+  };
+  const context = { document, localStorage: stored };
+  runInNewContext(scripts[0], context);
+  assert.equal(document.documentElement.lang, 'zh-CN');
+  assert.ok(flags.has('data-locale-pending'));
+  assert.equal(title.nodeValue, '关于我们 | Arviva Therapeutics');
+  onParsed();
+  assert.equal(flags.size, 0);
+  assert.equal(text.nodeValue, '首页');
+  const language = i18n.initializeLanguage(document);
+  language.setLocale('en');
+  assert.equal(title.nodeValue, 'About Us | Arviva Therapeutics');
+  assert.equal(text.nodeValue, 'Home Page');
+  assert.equal(document.arvivaInitialText, undefined);
 });
 
 test('English is the default and only the two supported language choices persist', () => {
